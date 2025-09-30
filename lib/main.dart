@@ -1070,7 +1070,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         children: [
           Padding(
             padding: const EdgeInsets.all(16),
-            child: Row(
+            child: Wrap(
+              spacing: 12,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 GestureDetector(
                   onTap: _showDigitNavigator,
@@ -1088,39 +1091,39 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   ),
                 ),
                 const SizedBox(width: 12),
-                const Expanded(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '课程列表',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.black87,
+                const SizedBox(
+                  width: 180,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '课程列表',
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.black87,
+                        ),
                       ),
-                    ),
-                    Text(
-                      '选择要学习的课程',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.black54,
+                      Text(
+                        '选择要学习的课程',
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Colors.black54,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
                 if (_filterDigit != null)
-                  Flexible(
-                    child: Align(
-                      alignment: Alignment.centerRight,
-                      child: InputChip(
-                        label: Text('前缀: ${_filterDigit!}'),
-                        visualDensity: const VisualDensity(horizontal: -3, vertical: -3),
-                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        onDeleted: () {
-                          setState(() => _filterDigit = null);
-                        },
-                      ),
-                    ),
+                  InputChip(
+                    label: Text('前缀: ${_filterDigit!}'),
+                    visualDensity: const VisualDensity(horizontal: -3, vertical: -3),
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    onDeleted: () {
+                      setState(() => _filterDigit = null);
+                    },
                   ),
               ],
             ),
