@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'presentation/widgets/global_search_dialog.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/rendering.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -424,8 +425,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             tooltip: '重置学习进度',
           ),
           IconButton(
-            icon: const Icon(Icons.info_outline),
-            onPressed: () => _showInfoDialog(),
+            icon: const Icon(Icons.search),
+            tooltip: '全局搜索',
+            onPressed: () {
+              showDialog(
+                context: context,
+                builder: (context) => const GlobalSearchDialog(),
+              );
+            },
           ),
         ],
       ),
