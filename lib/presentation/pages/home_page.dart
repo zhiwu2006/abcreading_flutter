@@ -16,6 +16,7 @@ import '../../presentation/modules/lesson_editor/lesson_editor_page.dart';
 import '../widgets/reading_preferences_widget.dart';
 import '../widgets/reading_settings_widget.dart';
 import '../widgets/lesson_content_widget.dart';
+import '../widgets/global_search_dialog.dart';
 
 /// 主页面 - 英语学习平台的主界面
 class HomePage extends StatefulWidget {
@@ -223,6 +224,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           onPressed: () => _scaffoldKey.currentState?.openDrawer(),
         ),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.search),
+            onPressed: () => _showSearchDialog(),
+            tooltip: '全局搜索',
+          ),
           IconButton(
             icon: const Icon(Icons.edit_note),
             onPressed: () => _navigateToLessonEditor(),
@@ -1120,6 +1126,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       MaterialPageRoute(
         builder: (context) => const TestPage(),
       ),
+    );
+  }
+
+  /// 显示全局搜索弹窗
+  void _showSearchDialog() {
+    showDialog(
+      context: context,
+      builder: (context) => const GlobalSearchDialog(),
     );
   }
 
