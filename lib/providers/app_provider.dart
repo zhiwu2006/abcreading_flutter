@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/lesson.dart';
-import '../services/supabase_service.dart';
+import '../presentation/modules/lesson_editor/lesson_editor_module.dart';
 import '../data/default_lessons.dart';
 import '../core/config/supabase_config.dart';
 

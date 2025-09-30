@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 import '../providers/preferences_provider.dart';
 import '../providers/progress_provider.dart';
 import '../providers/lesson_provider.dart';
+import '../modules/lesson_editor/lesson_editor_module.dart';
+import '../pages/enhanced_lesson_list_page.dart';
 
 /// 设置抽屉组件
 class SettingsDrawer extends StatelessWidget {
@@ -46,7 +48,7 @@ class SettingsDrawer extends StatelessWidget {
                 
                 // 应用信息
                 _buildSectionTitle('应用信息', Icons.info),
-                _buildAppInfo(),
+                _buildAppInfo(context),
               ],
             ),
           ),
@@ -226,8 +228,8 @@ class SettingsDrawer extends StatelessWidget {
                 ),
                 items: fontOptions.map((font) {
                   return DropdownMenuItem<String>(
-                    value: font['value'],
-                    child: Text(font['display']!),
+                    value: font,
+                    child: Text(font),
                   );
                 }).toList(),
                 onChanged: (value) {
@@ -252,7 +254,7 @@ class SettingsDrawer extends StatelessWidget {
           subtitle: const Text('在生词列表中高亮显示重要词汇'),
           value: preferencesProvider.showVocabularyHighlight,
           onChanged: (value) {
-            preferencesProvider.toggleVocabularyHighlight(value);
+            preferencesProvider.toggleVocabularyHighlight(showHighlight: value);
           },
         );
       },
@@ -345,27 +347,51 @@ class SettingsDrawer extends StatelessWidget {
       builder: (context, lessonProvider, child) {
         return Column(
           children: [
+            // 课程编辑器
             ListTile(
-              leading: const Icon(Icons.sync),
-              title: const Text('同步数据'),
-              subtitle: const Text('从服务器同步最新课程数据'),
-              trailing: lessonProvider.isSyncing
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : null,
-              onTap: lessonProvider.isSyncing
-                  ? null
-                  : () => _syncData(context, lessonProvider),
+              leading: const Icon(Icons.edit, color: Colors.blue),
+              title: const Text('课程编辑器'),
+              subtitle: const Text('编辑、管理和同步课程数据'),
+              onTap: () => _navigateToLessonEditor(context),
             ),
+            
+            // 课程列表
+            ListTile(
+              leading: const Icon(Icons.list, color: Colors.green),
+              title: const Text('课程列表'),
+              subtitle: const Text('查看和管理所有课程'),
+              onTap: () => _navigateToLessonList(context),
+            ),
+            
+            const Divider(),
+            
+            // 同步到数据库
+            ListTile(
+              leading: const Icon(Icons.cloud_upload, color: Colors.orange),
+              title: const Text('同步到数据库'),
+              subtitle: const Text('将本地课程数据上传到数据库'),
+              onTap: () => _syncToDatabase(context),
+            ),
+            
+            // 从数据库同步
+            ListTile(
+              leading: const Icon(Icons.cloud_download, color: Colors.purple),
+              title: const Text('从数据库同步'),
+              subtitle: const Text('从数据库下载最新课程数据'),
+              onTap: () => _syncFromDatabase(context),
+            ),
+            
+            const Divider(),
+            
+            // 刷新数据
             ListTile(
               leading: const Icon(Icons.refresh),
               title: const Text('刷新数据'),
               subtitle: const Text('重新加载本地课程数据'),
-              onTap: () => lessonProvider.refresh(),
+              onTap: () => _refreshData(context, lessonProvider),
             ),
+            
+            // 导出数据
             ListTile(
               leading: const Icon(Icons.download),
               title: const Text('导出数据'),
@@ -379,7 +405,7 @@ class SettingsDrawer extends StatelessWidget {
   }
 
   /// 构建应用信息
-  Widget _buildAppInfo() {
+  Widget _buildAppInfo(BuildContext context) {
     return Column(
       children: [
         const ListTile(
@@ -491,7 +517,161 @@ class SettingsDrawer extends StatelessWidget {
     );
   }
 
-  /// 同步数据
+  /// 导航到课程编辑器
+  void _navigateToLessonEditor(BuildContext context) {
+    Navigator.pop(context); // 关闭抽屉
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const LessonEditorPage(),
+      ),
+    );
+  }
+
+  /// 导航到课程列表
+  void _navigateToLessonList(BuildContext context) {
+    Navigator.pop(context); // 关闭抽屉
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const EnhancedLessonListPage(),
+      ),
+    );
+  }
+
+  /// 同步到数据库
+  Future<void> _syncToDatabase(BuildContext context) async {
+    Navigator.pop(context); // 关闭抽屉
+    
+    try {
+      // 显示同步开始提示
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Row(
+            children: [
+              SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+              SizedBox(width: 16),
+              Text('正在同步到数据库...'),
+            ],
+          ),
+          duration: Duration(seconds: 2),
+        ),
+      );
+
+      // 使用课程编辑器的同步逻辑
+      final success = await LessonManagerService.instance.uploadLocalToRemote();
+      
+      if (success) {
+        // 获取本地课程数量
+        final localLessons = await LessonManagerService.instance.getLocalLessons();
+        final message = localLessons.isEmpty 
+          ? '✅ 已清空数据库（本地无课程数据）'
+          : '✅ 成功同步 ${localLessons.length} 个课程到数据库';
+        
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(message),
+            backgroundColor: Colors.green,
+            duration: const Duration(seconds: 3),
+          ),
+        );
+      } else {
+        throw Exception('同步失败，请检查网络连接和数据库配置');
+      }
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('❌ 同步到数据库失败: $e'),
+          backgroundColor: Colors.red,
+          duration: const Duration(seconds: 3),
+        ),
+      );
+    }
+  }
+
+  /// 从数据库同步
+  Future<void> _syncFromDatabase(BuildContext context) async {
+    Navigator.pop(context); // 关闭抽屉
+    
+    try {
+      // 显示同步开始提示
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Row(
+            children: [
+              SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+              SizedBox(width: 16),
+              Text('正在从数据库同步...'),
+            ],
+          ),
+          duration: Duration(seconds: 2),
+        ),
+      );
+
+      // 使用课程编辑器的同步逻辑
+      final success = await LessonManagerService.instance.syncRemoteToLocal();
+      
+      if (success) {
+        // 获取本地课程数量
+        final localLessons = await LessonManagerService.instance.getLocalLessons();
+        
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('✅ 成功从数据库同步 ${localLessons.length} 个课程'),
+            backgroundColor: Colors.green,
+            duration: const Duration(seconds: 3),
+          ),
+        );
+      } else {
+        throw Exception('同步失败，请检查网络连接和数据库配置');
+      }
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('❌ 从数据库同步失败: $e'),
+          backgroundColor: Colors.red,
+          duration: const Duration(seconds: 3),
+        ),
+      );
+    }
+  }
+
+  /// 刷新数据
+  Future<void> _refreshData(BuildContext context, LessonProvider lessonProvider) async {
+    Navigator.pop(context); // 关闭抽屉
+    
+    try {
+      // 强制刷新课程管理器缓存
+      await LessonManagerService.instance.forceReloadLocalCache();
+      
+      // 刷新Provider数据
+      await lessonProvider.refresh();
+      
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('✅ 数据刷新成功'),
+          backgroundColor: Colors.green,
+        ),
+      );
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('❌ 刷新失败: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
+  /// 同步数据（保留原有方法以兼容）
   Future<void> _syncData(BuildContext context, LessonProvider lessonProvider) async {
     try {
       final success = await lessonProvider.syncLessons();

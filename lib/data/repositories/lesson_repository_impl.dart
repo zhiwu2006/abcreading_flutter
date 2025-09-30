@@ -2,9 +2,10 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import '../../domain/entities/lesson_entity.dart';
+import '../../domain/entities/word_entity.dart';
 import '../../domain/repositories/lesson_repository.dart';
-import '../../services/supabase_service.dart';
-import '../../services/database/supabase_service.dart';
+import '../../presentation/modules/lesson_editor/lesson_editor_module.dart';
+import '../../models/lesson.dart';
 import '../../services/storage/local_storage_service.dart';
 
 /// 课程仓库实现类
@@ -20,6 +21,56 @@ class LessonRepositoryImpl implements LessonRepository {
   }) : _supabaseService = supabaseService,
        _localStorageService = localStorageService,
        _connectivity = connectivity;
+
+  /// 将Lesson转换为LessonEntity
+  LessonEntity _lessonToEntity(Lesson lesson) {
+    return LessonEntity(
+      id: lesson.lesson.toString(),
+      lesson: lesson.lesson,
+      title: lesson.title,
+      description: lesson.content,
+      words: lesson.vocabulary.map((v) => WordEntity(
+        id: v.word,
+        word: v.word,
+        meaning: v.meaning,
+        pronunciation: '',
+        partOfSpeech: '',
+        examples: [],
+        isLearned: false,
+        difficulty: 1,
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+        audioUrl: null,
+        metadata: {},
+      )).toList(),
+      difficulty: 1,
+      category: 'general',
+      createdAt: DateTime.now(),
+      updatedAt: DateTime.now(),
+      isCompleted: false,
+      progress: 0.0,
+      imageUrl: null,
+      tags: [],
+      estimatedDuration: 30,
+      audioUrl: null,
+      metadata: {},
+    );
+  }
+
+  /// 将LessonEntity转换为Lesson
+  Lesson _entityToLesson(LessonEntity entity) {
+    return Lesson(
+      lesson: entity.lesson,
+      title: entity.title,
+      content: entity.description,
+      vocabulary: entity.words.map((w) => Vocabulary(
+        word: w.word,
+        meaning: w.meaning,
+      )).toList(),
+      sentences: [], // 从metadata中提取或设为空
+      questions: [], // 从metadata中提取或设为空
+    );
+  }
 
   @override
   Future<List<LessonEntity>> getLessons() async {
@@ -40,9 +91,12 @@ class LessonRepositoryImpl implements LessonRepository {
           if (remoteLessons.isNotEmpty) {
             print('✅ 从数据库获取到 ${remoteLessons.length} 个课程');
             
+            // 转换为LessonEntity
+            final lessonEntities = remoteLessons.map((lesson) => _lessonToEntity(lesson)).toList();
+            
             // 缓存到本地
-            await _localStorageService.saveLessons(remoteLessons);
-            return remoteLessons;
+            await _localStorageService.saveLessons(lessonEntities);
+            return lessonEntities;
           } else {
             print('ℹ️ 数据库中暂无课程，尝试从本地获取');
           }
@@ -96,8 +150,9 @@ class LessonRepositoryImpl implements LessonRepository {
       
       if (isOnline) {
         try {
-          // 同步到数据库
-          final success = await _supabaseService.saveLessons(lessons);
+          // 转换为Lesson并同步到数据库
+          final lessonList = lessons.map((entity) => _entityToLesson(entity)).toList();
+          final success = await _supabaseService.insertLessons(lessonList);
           if (success) {
             print('✅ 已同步到数据库');
           } else {
@@ -135,7 +190,9 @@ class LessonRepositoryImpl implements LessonRepository {
       if (isOnline) {
         try {
           // 从数据库删除
-          await _supabaseService.deleteLessons(lessonNumbers);
+          for (final lessonNumber in lessonNumbers) {
+            await _supabaseService.deleteLesson(lessonNumber);
+          }
           print('✅ 已从数据库删除');
         } catch (error) {
           print('⚠️ 从数据库删除失败: $error');
@@ -171,7 +228,7 @@ class LessonRepositoryImpl implements LessonRepository {
       
       return lessons.where((lesson) {
         return lesson.title.toLowerCase().contains(lowercaseQuery) ||
-               lesson.content.toLowerCase().contains(lowercaseQuery) ||
+               lesson.description.toLowerCase().contains(lowercaseQuery) ||
                lesson.lesson.toString().contains(query);
       }).toList();
     } catch (error) {
@@ -230,8 +287,9 @@ class LessonRepositoryImpl implements LessonRepository {
       final remoteLessons = await _supabaseService.getLessons();
       
       if (remoteLessons.isNotEmpty) {
-        // 更新本地缓存
-        await _localStorageService.saveLessons(remoteLessons);
+        // 转换为LessonEntity并更新本地缓存
+        final lessonEntities = remoteLessons.map((lesson) => _lessonToEntity(lesson)).toList();
+        await _localStorageService.saveLessons(lessonEntities);
         print('✅ 同步完成，更新了 ${remoteLessons.length} 个课程');
         return true;
       } else {

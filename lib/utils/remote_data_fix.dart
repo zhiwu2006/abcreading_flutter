@@ -1,5 +1,4 @@
-import '../services/supabase_service.dart';
-import '../services/lesson_manager_service.dart';
+import '../presentation/modules/lesson_editor/lesson_editor_module.dart';
 import '../core/config/supabase_config.dart';
 import '../data/default_lessons.dart';
 

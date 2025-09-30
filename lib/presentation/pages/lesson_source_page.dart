@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../services/lesson_manager_service.dart';
-import '../../services/supabase_service.dart';
+import '../modules/lesson_editor/lesson_editor_module.dart';
 
 class LessonSourcePage extends StatefulWidget {
   const LessonSourcePage({super.key});

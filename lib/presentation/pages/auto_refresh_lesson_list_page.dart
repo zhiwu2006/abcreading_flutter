@@ -2,8 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:async';
 import 'dart:convert';
-import '../../services/lesson_manager_service.dart';
-import '../../services/supabase_service.dart';
+import '../modules/lesson_editor/lesson_editor_module.dart';
 import '../../models/lesson.dart';
 
 class AutoRefreshLessonListPage extends StatefulWidget {

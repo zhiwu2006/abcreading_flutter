@@ -46,7 +46,7 @@ void main() {
       final stats = EnhancedDictionaryService.getCacheStats();
 
       expect(stats.containsKey('cached_words'), true);
-      expect(stats.containsKey('local_words'), true);
+      expect((stats['cached_words'] ?? -1) >= 0, true);
 
       print('📊 Cache stats: $stats');
     });

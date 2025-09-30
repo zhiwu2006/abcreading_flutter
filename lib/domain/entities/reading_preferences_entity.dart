@@ -8,6 +8,14 @@ class ReadingPreferencesEntity {
   final bool highlightWords;
   final String backgroundColor;
   final String textColor;
+  
+  // 新增属性
+  final String fontFamilyDisplay;
+  final bool showVocabularyHighlight;
+  final String fontSizeDescription;
+  final bool isValid;
+  final DateTime? createdAt;
+  final DateTime? updatedAt;
 
   const ReadingPreferencesEntity({
     this.fontSize = 16.0,
@@ -19,6 +27,12 @@ class ReadingPreferencesEntity {
     this.highlightWords = true,
     this.backgroundColor = '#FFFFFF',
     this.textColor = '#000000',
+    this.fontFamilyDisplay = 'Times New Roman',
+    this.showVocabularyHighlight = true,
+    this.fontSizeDescription = '正常',
+    this.isValid = true,
+    this.createdAt,
+    this.updatedAt,
   });
 
   factory ReadingPreferencesEntity.fromJson(Map<String, dynamic> json) {
@@ -32,6 +46,12 @@ class ReadingPreferencesEntity {
       highlightWords: json['highlightWords'] as bool? ?? true,
       backgroundColor: json['backgroundColor'] as String? ?? '#FFFFFF',
       textColor: json['textColor'] as String? ?? '#000000',
+      fontFamilyDisplay: json['fontFamilyDisplay'] as String? ?? 'Times New Roman',
+      showVocabularyHighlight: json['showVocabularyHighlight'] as bool? ?? true,
+      fontSizeDescription: json['fontSizeDescription'] as String? ?? '正常',
+      isValid: json['isValid'] as bool? ?? true,
+      createdAt: json['createdAt'] != null ? DateTime.parse(json['createdAt']) : null,
+      updatedAt: json['updatedAt'] != null ? DateTime.parse(json['updatedAt']) : null,
     );
   }
 
@@ -46,6 +66,12 @@ class ReadingPreferencesEntity {
       'highlightWords': highlightWords,
       'backgroundColor': backgroundColor,
       'textColor': textColor,
+      'fontFamilyDisplay': fontFamilyDisplay,
+      'showVocabularyHighlight': showVocabularyHighlight,
+      'fontSizeDescription': fontSizeDescription,
+      'isValid': isValid,
+      'createdAt': createdAt?.toIso8601String(),
+      'updatedAt': updatedAt?.toIso8601String(),
     };
   }
 
@@ -59,6 +85,12 @@ class ReadingPreferencesEntity {
     bool? highlightWords,
     String? backgroundColor,
     String? textColor,
+    String? fontFamilyDisplay,
+    bool? showVocabularyHighlight,
+    String? fontSizeDescription,
+    bool? isValid,
+    DateTime? createdAt,
+    DateTime? updatedAt,
   }) {
     return ReadingPreferencesEntity(
       fontSize: fontSize ?? this.fontSize,
@@ -70,6 +102,12 @@ class ReadingPreferencesEntity {
       highlightWords: highlightWords ?? this.highlightWords,
       backgroundColor: backgroundColor ?? this.backgroundColor,
       textColor: textColor ?? this.textColor,
+      fontFamilyDisplay: fontFamilyDisplay ?? this.fontFamilyDisplay,
+      showVocabularyHighlight: showVocabularyHighlight ?? this.showVocabularyHighlight,
+      fontSizeDescription: fontSizeDescription ?? this.fontSizeDescription,
+      isValid: isValid ?? this.isValid,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
     );
   }
 

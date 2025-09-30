@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../../services/supabase_service.dart';
+import '../modules/lesson_editor/lesson_editor_module.dart';
 
 class SupabaseConfigPage extends StatefulWidget {
   const SupabaseConfigPage({super.key});

@@ -7,22 +7,16 @@ import 'models/lesson.dart';
 import 'data/default_lessons.dart';
 import 'providers/app_provider.dart';
 import 'services/tts_service.dart';
-import 'services/sync_progress_service.dart';
-import 'services/progress_service.dart';
-import 'services/supabase_service.dart';
-import 'services/lesson_manager_service.dart';
-import 'services/auto_sync_service.dart';
+import 'presentation/modules/lesson_editor/lesson_editor_module.dart';
 import 'services/enhanced_dictionary_service.dart';
 import 'core/config/supabase_config.dart';
 import 'presentation/pages/supabase_config_page.dart';
 import 'presentation/pages/lesson_source_page.dart';
 import 'presentation/pages/enhanced_lesson_list_page.dart';
 import 'presentation/pages/auto_refresh_lesson_list_page.dart';
-import 'utils/connection_test.dart';
 import 'utils/cache_debug_tool.dart';
 import 'utils/provider_refresh_tool.dart';
 import 'presentation/pages/test_page.dart';
-import 'presentation/pages/lesson_editor_page.dart';
 
 // ============================================================================
 // 🚀 应用程序入口和初始化
@@ -37,9 +31,9 @@ void main() async {
     final url = await SupabaseConfig.getUrl();
     final anonKey = await SupabaseConfig.getAnonKey();
 
-    print('🔄 正在初始化Supabase...');
-    print('URL: $url');
-    print('Key: ${anonKey.substring(0, 20)}...');
+    //print('🔄 正在初始化Supabase...');
+    //print('URL: $url');
+    //print('Key: ${anonKey.substring(0, 20)}...');
 
     // 检查配置是否有效
     final isConfigValid = await SupabaseConfig.isConfigValid();
@@ -52,15 +46,15 @@ void main() async {
       // 测试连接
       final connectionTest = await SupabaseService.instance.testConnection();
       if (connectionTest) {
-        print('✅ Supabase初始化并连接成功');
+        //print('✅ Supabase初始化并连接成功');
       } else {
-        print('⚠️ Supabase初始化成功但连接测试失败');
+        //print('⚠️ Supabase初始化成功但连接测试失败');
       }
     } else {
-      print('⚠️ Supabase配置无效，将使用本地存储模式');
+      //print('⚠️ Supabase配置无效，将使用本地存储模式');
     }
   } catch (e) {
-    print('❌ Supabase初始化失败: $e');
+    //print('❌ Supabase初始化失败: $e');
     // 继续运行应用，使用本地存储
   }
 
@@ -73,7 +67,7 @@ void main() async {
 
   // 初始化自动同步服务
   final autoSyncService = AutoSyncService.instance;
-  print('🚀 自动同步服务已启动');
+  //print('🚀 自动同步服务已启动');
 
   runApp(const EnglishLearningApp());
 }
@@ -164,25 +158,36 @@ class HomePage extends StatefulWidget {
   State<HomePage> createState() => _HomePageState();
 }
 
-class _HomePageState extends State<HomePage> {
+class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   int currentLessonIndex = 0;
   ReadingPreferences readingPreferences = const ReadingPreferences();
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   final TTSService _ttsService = TTSService();
   final SyncProgressService _progressService = SyncProgressService();
   bool _isLoadingProgress = true;
-  bool _showChrome = true; // 控制“第几课”标题栏与Tab栏显示
+  bool _showChrome = true; // 控制"第几课"标题栏与Tab栏显示
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _initApp();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _ttsService.stop();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    super.didChangeAppLifecycleState(state);
+    if (state == AppLifecycleState.resumed) {
+      // 应用重新显示时，刷新课程数据
+      _refreshLessonsFromManager();
+    }
   }
 
   /// 加载学习进度
@@ -237,6 +242,63 @@ class _HomePageState extends State<HomePage> {
       }
     } catch (e) {
       debugPrint('加载课程列表失败: $e');
+    }
+  }
+
+  /// 刷新课程数据（用于页面重新显示时）
+  Future<void> _refreshLessonsFromManager() async {
+    try {
+      //print('🔄 主界面检测到页面重新显示，正在刷新课程数据...');
+      
+      // 强制刷新课程管理器缓存
+      await LessonManagerService.instance.forceReloadLocalCache();
+      
+      // 强制使用本地课程数据（确保获取最新数据）
+      final lessons = await LessonManagerService.instance.getLocalLessons();
+      //print('📊 从本地缓存获取到 ${lessons.length} 个课程');
+      
+      if (lessons.isNotEmpty) {
+        final prevIndex = currentLessonIndex;
+        final oldCount = defaultLessons.length;
+        
+        // 覆盖默认课程列表为最新数据
+        defaultLessons
+          ..clear()
+          ..addAll(lessons);
+        
+        // 修正当前索引不越界
+        setState(() {
+          currentLessonIndex = prevIndex >= defaultLessons.length
+              ? (defaultLessons.isNotEmpty ? defaultLessons.length - 1 : 0)
+              : prevIndex;
+        });
+        
+        //print('✅ 主界面课程数据已刷新，从 $oldCount 个更新为 ${defaultLessons.length} 个课程');
+        
+        // 显示刷新成功的提示
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('🔄 课程数据已刷新，共 ${defaultLessons.length} 个课程'),
+              backgroundColor: Colors.blue,
+              duration: const Duration(seconds: 2),
+            ),
+          );
+        }
+      } else {
+        //print('⚠️ 没有获取到课程数据');
+      }
+    } catch (e) {
+      debugPrint('刷新课程列表失败: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('❌ 刷新课程数据失败: $e'),
+            backgroundColor: Colors.red,
+            duration: const Duration(seconds: 3),
+          ),
+        );
+      }
     }
   }
 
@@ -1141,7 +1203,7 @@ class _HomePageState extends State<HomePage> {
         borderRadius: BorderRadius.circular(12),
         boxShadow: [
           BoxShadow(
-            color: Colors.grey.withOpacity(0.1),
+            color: Colors.grey.withValues(alpha: 0.1),
             spreadRadius: 1,
             blurRadius: 6,
             offset: const Offset(0, 2),
@@ -1524,7 +1586,7 @@ class _ReadingSettingsState extends State<ReadingSettings> {
           onChanged: (value) => widget.onPreferencesChange(
             widget.preferences.copyWith(showVocabularyHighlight: value),
           ),
-          activeColor: Colors.indigo,
+          activeThumbColor: Colors.indigo,
         ),
       ],
     );
@@ -1723,7 +1785,7 @@ class _LessonContentState extends State<LessonContent>
                     borderRadius: BorderRadius.circular(12),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.grey.withOpacity(0.1),
+                        color: Colors.grey.withValues(alpha: 0.1),
                         spreadRadius: 1,
                         blurRadius: 6,
                         offset: const Offset(0, 2),
@@ -1758,7 +1820,7 @@ class _LessonContentState extends State<LessonContent>
                   borderRadius: BorderRadius.circular(12),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.grey.withOpacity(0.1),
+                      color: Colors.grey.withValues(alpha: 0.1),
                       spreadRadius: 1,
                       blurRadius: 6,
                       offset: const Offset(0, 2),
@@ -1782,7 +1844,7 @@ class _LessonContentState extends State<LessonContent>
                   child: FloatingActionButton(
                     mini: true,
                     onPressed: _showFullScreenReading,
-                    backgroundColor: Colors.black.withOpacity(0.75),
+                    backgroundColor: Colors.black.withValues(alpha: 0.75),
                     foregroundColor: Colors.white,
                     child: const Icon(Icons.fullscreen),
                   ),
@@ -2927,25 +2989,25 @@ class _LessonContentState extends State<LessonContent>
     } else {
       // 如果没有找到课程词汇释义，尝试查询离线字典
       try {
-        print('🔍 Looking up word: $cleanWord');
+        //print('🔍 Looking up word: $cleanWord');
         final dictionaryEntry =
             await EnhancedDictionaryService.lookupWord(cleanWord);
 
         if (dictionaryEntry != null) {
-          print('✅ Found dictionary entry:');
-          print('  Word: ${dictionaryEntry.word}');
-          print('  Primary meaning: ${dictionaryEntry.primaryMeaning}');
-          print('  All meanings: ${dictionaryEntry.meanings}');
-          print('  Source: ${dictionaryEntry.source}');
+          //print('✅ Found dictionary entry:');
+          //print('  Word: ${dictionaryEntry.word}');
+          //print('  Primary meaning: ${dictionaryEntry.primaryMeaning}');
+          //print('  All meanings: ${dictionaryEntry.meanings}');
+          //print('  Source: ${dictionaryEntry.source}');
 
           // 显示离线字典释义
           await _showDictionaryMeaning(context, dictionaryEntry, originalWord);
         } else {
-          print('❌ No dictionary entry found for: $cleanWord');
+          //print('❌ No dictionary entry found for: $cleanWord');
           // 不再显示在线查词选项，直接返回
         }
       } catch (e) {
-        print('❌ Dictionary lookup error: $e');
+        //print('❌ Dictionary lookup error: $e');
         // 出错直接返回
       }
     }
@@ -2961,11 +3023,11 @@ class _LessonContentState extends State<LessonContent>
   /// 搜索关键词: DICTIONARY, 离线字典, _showDictionaryMeaning
   Future<void> _showDictionaryMeaning(
       BuildContext context, DictionaryResult entry, String originalWord) async {
-    print('🎨 Showing dictionary meaning dialog:');
-    print('  Word: ${entry.word}');
-    print('  Primary meaning: ${entry.primaryMeaning}');
-    print('  Meanings length: ${entry.meanings.length}');
-    print('  Meanings: ${entry.meanings}');
+    //print('🎨 Showing dictionary meaning dialog:');
+    //print('  Word: ${entry.word}');
+    //print('  Primary meaning: ${entry.primaryMeaning}');
+    //print('  Meanings length: ${entry.meanings.length}');
+    //print('  Meanings: ${entry.meanings}');
 
     _isShowingWordDialog = true;
     await showDialog(

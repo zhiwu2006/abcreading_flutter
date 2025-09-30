@@ -1,7 +1,7 @@
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
 import '../models/lesson.dart';
-import '../services/lesson_manager_service.dart';
+import '../presentation/modules/lesson_editor/lesson_editor_module.dart';
 
 class CacheDebugTool {
   /// 检查缓存状态

@@ -18,6 +18,13 @@ class LessonEntity {
   final int estimatedDuration; // 预计学习时长（分钟）
   final String? audioUrl;
   final Map<String, dynamic>? metadata;
+  
+  // 新增属性
+  final int estimatedReadingTime; // 预计阅读时间（分钟）
+  final String content; // 课程内容
+  final List<WordEntity> vocabulary; // 词汇列表
+  final List<String> sentences; // 句子列表
+  final List<Map<String, dynamic>> questions; // 问题列表
 
   const LessonEntity({
     required this.id,
@@ -36,6 +43,11 @@ class LessonEntity {
     this.estimatedDuration = 30,
     this.audioUrl,
     this.metadata,
+    this.estimatedReadingTime = 5,
+    this.content = '',
+    this.vocabulary = const [],
+    this.sentences = const [],
+    this.questions = const [],
   });
 
   // 复制构造函数
@@ -56,6 +68,11 @@ class LessonEntity {
     int? estimatedDuration,
     String? audioUrl,
     Map<String, dynamic>? metadata,
+    int? estimatedReadingTime,
+    String? content,
+    List<WordEntity>? vocabulary,
+    List<String>? sentences,
+    List<Map<String, dynamic>>? questions,
   }) {
     return LessonEntity(
       id: id ?? this.id,
@@ -74,6 +91,11 @@ class LessonEntity {
       estimatedDuration: estimatedDuration ?? this.estimatedDuration,
       audioUrl: audioUrl ?? this.audioUrl,
       metadata: metadata ?? this.metadata,
+      estimatedReadingTime: estimatedReadingTime ?? this.estimatedReadingTime,
+      content: content ?? this.content,
+      vocabulary: vocabulary ?? this.vocabulary,
+      sentences: sentences ?? this.sentences,
+      questions: questions ?? this.questions,
     );
   }
 
@@ -103,6 +125,17 @@ class LessonEntity {
       estimatedDuration: json['estimated_duration'] as int? ?? 30,
       audioUrl: json['audio_url'] as String?,
       metadata: json['metadata'] as Map<String, dynamic>?,
+      estimatedReadingTime: json['estimated_reading_time'] as int? ?? 5,
+      content: json['content'] as String? ?? '',
+      vocabulary: (json['vocabulary'] as List<dynamic>?)
+              ?.map((vocabJson) => WordEntity.fromJson(vocabJson as Map<String, dynamic>))
+              .toList() ??
+          [],
+      sentences: (json['sentences'] as List<dynamic>?)?.cast<String>() ?? [],
+      questions: (json['questions'] as List<dynamic>?)
+              ?.map((q) => q as Map<String, dynamic>)
+              .toList() ??
+          [],
     );
   }
 
@@ -124,6 +157,11 @@ class LessonEntity {
       'estimated_duration': estimatedDuration,
       'audio_url': audioUrl,
       'metadata': metadata,
+      'estimated_reading_time': estimatedReadingTime,
+      'content': content,
+      'vocabulary': vocabulary.map((vocab) => vocab.toJson()).toList(),
+      'sentences': sentences,
+      'questions': questions,
     };
   }
 

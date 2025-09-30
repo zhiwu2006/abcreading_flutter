@@ -1,6 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:postgrest/postgrest.dart';
-import '../models/lesson.dart';
+import '../../../../../models/lesson.dart';
 
 class SupabaseService {
   static final SupabaseService _instance = SupabaseService._internal();
@@ -165,18 +165,6 @@ class SupabaseService {
     }
   }
 
-  Future<int> getLessonCount() async {
-    try {
-      final response = await _supabase
-          .from('lessons')
-          .count();
-      
-      return response;
-    } catch (e) {
-      print('获取课程总数失败: $e');
-      return 0;
-    }
-  }
 
   Future<bool> saveProgress({
     required int lessonNumber,
@@ -347,6 +335,84 @@ class SupabaseService {
     } catch (e) {
       print('删除课程失败: $e');
       return false;
+    }
+  }
+
+  Future<bool> clearAllLessons() async {
+    try {
+      print('🔍 开始查询数据库中的课程记录...');
+      
+      // 先获取所有课程记录（只查询 id 字段）
+      final response = await _supabase
+          .from('lessons')
+          .select('id');
+      
+      print('📊 数据库查询结果: ${response?.length ?? 0} 个课程记录');
+      
+      if (response != null && response.isNotEmpty) {
+        print('🗑️ 开始逐个删除课程记录...');
+        
+        int deletedCount = 0;
+        int failedCount = 0;
+        
+        // 逐个删除每个课程记录
+        for (final record in response) {
+          final id = record['id'];
+          
+          if (id != null) {
+            try {
+              await _supabase
+                  .from('lessons')
+                  .delete()
+                  .eq('id', id);
+              deletedCount++;
+              print('✅ 已删除课程记录 ID: $id');
+            } catch (deleteError) {
+              failedCount++;
+              print('❌ 删除课程记录 ID: $id 失败: $deleteError');
+            }
+          }
+        }
+        
+        print('📊 删除结果: 成功 $deletedCount 个，失败 $failedCount 个');
+        
+        // 验证是否真的清空了
+        final verifyResponse = await _supabase
+            .from('lessons')
+            .select('id');
+        
+        print('🔍 验证清空结果: 数据库中还有 ${verifyResponse?.length ?? 0} 个课程记录');
+        
+        if (verifyResponse != null && verifyResponse.isNotEmpty) {
+          print('⚠️ 警告: 数据库清空不完整，仍有 ${verifyResponse.length} 个记录');
+          return false;
+        } else {
+          print('✅ 数据库已完全清空');
+          return true;
+        }
+      } else {
+        print('✅ 数据库中没有课程记录需要清空');
+        return true;
+      }
+    } catch (e) {
+      print('❌ 清空所有课程失败: $e');
+      return false;
+    }
+  }
+
+  /// 检查数据库中的课程数量
+  Future<int> getLessonCount() async {
+    try {
+      final response = await _supabase
+          .from('lessons')
+          .select('id');
+      
+      final count = response.length;
+      print('📊 数据库中当前有 $count 个课程记录');
+      return count;
+    } catch (e) {
+      print('❌ 获取课程数量失败: $e');
+      return 0;
     }
   }
 

@@ -21,8 +21,29 @@ linter:
   # `// ignore_for_file: name_of_lint` syntax on the line or in the file
   # producing the lint.
   rules:
-    # avoid_print: false  # Uncomment to disable the `avoid_print` rule
-    # prefer_single_quotes: true  # Uncomment to enable the `prefer_single_quotes` rule
+    # 代码质量规则
+    avoid_print: true  # 生产环境禁用print
+    prefer_const_constructors: true  # 强制使用const构造函数
+    prefer_const_declarations: true  # 强制使用const声明
+    prefer_const_literals_to_create_immutables: true  # 强制使用const字面量
+    
+    # 性能优化规则
+    avoid_unnecessary_containers: true  # 避免不必要的Container
+    avoid_function_literals_in_foreach_calls: true  # 避免在forEach中使用函数字面量
+    
+    # 代码风格规则
+    prefer_single_quotes: true  # 优先使用单引号
+    lines_longer_than_80_chars: true  # 限制行长度
+    prefer_final_locals: true  # 优先使用final局部变量
+    prefer_final_fields: true  # 优先使用final字段
+    
+    # 空安全规则
+    avoid_null_checks_in_equality_operators: true  # 避免在相等操作符中使用空检查
+    avoid_void_async: true  # 避免void async
+    
+    # 架构规则
+    avoid_web_libraries_in_flutter: true  # 避免在Flutter中使用web库
+    use_build_context_synchronously: true  # 同步使用BuildContext
 
 # Additional information about this file can be found at
 # https://dart.dev/guides/language/analysis-options

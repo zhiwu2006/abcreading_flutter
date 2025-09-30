@@ -56,7 +56,7 @@ class _LessonListWidgetState extends State<LessonListWidget> {
                   icon: const Icon(Icons.clear),
                 );
               }
-              return null;
+              return const SizedBox.shrink();
             },
           ),
         ),
@@ -250,7 +250,7 @@ class _LessonListWidgetState extends State<LessonListWidget> {
                       ),
                     ),
                     child: Text(
-                      lesson.difficulty,
+                      lesson.difficulty.toString(),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: _getDifficultyColor(lesson.difficulty),
                         fontWeight: FontWeight.w500,
@@ -421,13 +421,13 @@ class _LessonListWidgetState extends State<LessonListWidget> {
   }
 
   /// 获取难度颜色
-  Color _getDifficultyColor(String difficulty) {
+  Color _getDifficultyColor(int difficulty) {
     switch (difficulty) {
-      case '简单':
+      case 1:
         return Colors.green;
-      case '中等':
+      case 2:
         return Colors.orange;
-      case '困难':
+      case 3:
         return Colors.red;
       default:
         return Colors.grey;

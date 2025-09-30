@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import '../../models/lesson.dart';
-import '../../services/lesson_manager_service.dart';
+import '../../../../models/lesson.dart';
+import 'services/data_management/lesson_manager_service.dart';
 
 class LessonDetailEditorPage extends StatefulWidget {
   final Lesson lesson;
@@ -88,7 +88,10 @@ class _LessonDetailEditorPageState extends State<LessonDetailEditorPage> {
       setState(() {
         _hasChanges = true;
       });
+      return;
     }
+    // 已经有更改，仅触发一次轻量刷新（避免双 setState）
+    setState(() {});
   }
 
   @override
@@ -124,6 +127,21 @@ class _LessonDetailEditorPageState extends State<LessonDetailEditorPage> {
   Future<void> _saveLessonChanges() async {
     if (!_hasChanges) return;
 
+    // 验证数据
+    final validationResult = _validateLessonData();
+    if (!validationResult.isValid) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('❌ 验证失败: ${validationResult.errorMessage}'),
+            backgroundColor: Colors.red,
+            duration: const Duration(seconds: 3),
+          ),
+        );
+      }
+      return;
+    }
+
     setState(() {
       _isLoading = true;
     });
@@ -132,37 +150,72 @@ class _LessonDetailEditorPageState extends State<LessonDetailEditorPage> {
       // 构建更新后的课程对象
       final updatedLesson = Lesson(
         lesson: int.parse(_lessonNumberController.text),
-        title: _titleController.text,
-        content: _contentController.text,
+        title: _titleController.text.trim(),
+        content: _contentController.text.trim(),
         vocabulary: _vocabularyControllers
+            .where((controllers) => 
+                controllers['word']!.text.trim().isNotEmpty && 
+                controllers['meaning']!.text.trim().isNotEmpty)
             .map((controllers) => Vocabulary(
-                  word: controllers['word']!.text,
-                  meaning: controllers['meaning']!.text,
+                  word: controllers['word']!.text.trim(),
+                  meaning: controllers['meaning']!.text.trim(),
                 ))
             .toList(),
         sentences: _sentenceControllers
+            .where((controllers) => 
+                controllers['text']!.text.trim().isNotEmpty)
             .map((controllers) => Sentence(
-                  text: controllers['text']!.text,
-                  note: controllers['note']!.text,
+                  text: controllers['text']!.text.trim(),
+                  note: controllers['note']!.text.trim(),
                 ))
             .toList(),
         questions: _questionControllers
+            .where((controllers) => 
+                controllers['question']!.text.trim().isNotEmpty &&
+                controllers['optionA']!.text.trim().isNotEmpty &&
+                controllers['optionB']!.text.trim().isNotEmpty &&
+                controllers['optionC']!.text.trim().isNotEmpty &&
+                controllers['optionD']!.text.trim().isNotEmpty)
             .map((controllers) => Question(
-                  question: controllers['question']!.text,
+                  question: controllers['question']!.text.trim(),
                   options: QuestionOptions(
-                    a: controllers['optionA']!.text,
-                    b: controllers['optionB']!.text,
-                    c: controllers['optionC']!.text,
-                    d: controllers['optionD']!.text,
+                    a: controllers['optionA']!.text.trim(),
+                    b: controllers['optionB']!.text.trim(),
+                    c: controllers['optionC']!.text.trim(),
+                    d: controllers['optionD']!.text.trim(),
                   ),
                   answer: controllers['answer'] as String,
                 ))
             .toList(),
       );
 
-      // 先删除原课程，再添加更新后的课程
-      await LessonManagerService.instance.deleteLesson(widget.lesson.lesson);
+      // 先删除原课程，再添加更新后的课程（本地）
+      final oldLessonNumber = widget.lesson.lesson;
+      await LessonManagerService.instance.deleteLesson(oldLessonNumber);
       await LessonManagerService.instance.addLessons([updatedLesson]);
+
+      // 实时同步到远程数据库
+      try {
+        if (oldLessonNumber != updatedLesson.lesson) {
+          // 课号变更：删除旧记录，插入新记录
+          await LessonManagerService.instance.deleteRemoteLesson(oldLessonNumber);
+          await LessonManagerService.instance.uploadLessonsToRemote([updatedLesson]);
+        } else {
+          // 课号未变：更新远程记录
+          await LessonManagerService.instance.updateRemoteLesson(updatedLesson);
+        }
+      } catch (e) {
+        // 远程失败不阻塞本地保存，仅提示
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('⚠️ 本地已保存，但远程同步失败: $e'),
+              backgroundColor: Colors.orange,
+              duration: const Duration(seconds: 3),
+            ),
+          );
+        }
+      }
 
       setState(() {
         _hasChanges = false;
@@ -171,7 +224,7 @@ class _LessonDetailEditorPageState extends State<LessonDetailEditorPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('✅ 课程已保存到本地缓存\n💡 提示：使用同步按钮可将更改上传到数据库'),
+            content: Text('✅ 课程已保存并已同步到数据库'),
             backgroundColor: Colors.green,
             duration: Duration(seconds: 3),
           ),
@@ -183,6 +236,7 @@ class _LessonDetailEditorPageState extends State<LessonDetailEditorPage> {
           SnackBar(
             content: Text('❌ 保存失败: $e'),
             backgroundColor: Colors.red,
+            duration: const Duration(seconds: 3),
           ),
         );
       }
@@ -191,6 +245,56 @@ class _LessonDetailEditorPageState extends State<LessonDetailEditorPage> {
         _isLoading = false;
       });
     }
+  }
+
+  /// 验证课程数据
+  ({bool isValid, String errorMessage}) _validateLessonData() {
+    // 验证课程编号
+    final lessonNumberText = _lessonNumberController.text.trim();
+    if (lessonNumberText.isEmpty) {
+      return (isValid: false, errorMessage: '课程编号不能为空');
+    }
+    
+    final lessonNumber = int.tryParse(lessonNumberText);
+    if (lessonNumber == null || lessonNumber <= 0) {
+      return (isValid: false, errorMessage: '课程编号必须是正整数');
+    }
+
+    // 验证标题
+    if (_titleController.text.trim().isEmpty) {
+      return (isValid: false, errorMessage: '课程标题不能为空');
+    }
+
+    // 验证内容
+    if (_contentController.text.trim().isEmpty) {
+      return (isValid: false, errorMessage: '课程内容不能为空');
+    }
+
+    // 验证问题答案
+    for (int i = 0; i < _questionControllers.length; i++) {
+      final controllers = _questionControllers[i];
+      final question = controllers['question']!.text.trim();
+      final optionA = controllers['optionA']!.text.trim();
+      final optionB = controllers['optionB']!.text.trim();
+      final optionC = controllers['optionC']!.text.trim();
+      final optionD = controllers['optionD']!.text.trim();
+      final answer = controllers['answer'] as String;
+
+      if (question.isNotEmpty || optionA.isNotEmpty || optionB.isNotEmpty || 
+          optionC.isNotEmpty || optionD.isNotEmpty) {
+        if (question.isEmpty) {
+          return (isValid: false, errorMessage: '第${i + 1}个问题的问题内容不能为空');
+        }
+        if (optionA.isEmpty || optionB.isEmpty || optionC.isEmpty || optionD.isEmpty) {
+          return (isValid: false, errorMessage: '第${i + 1}个问题的所有选项都不能为空');
+        }
+        if (!['A', 'B', 'C', 'D'].contains(answer)) {
+          return (isValid: false, errorMessage: '第${i + 1}个问题的正确答案必须是A、B、C或D');
+        }
+      }
+    }
+
+    return (isValid: true, errorMessage: '');
   }
 
   Future<bool> _onWillPop() async {
@@ -240,12 +344,34 @@ class _LessonDetailEditorPageState extends State<LessonDetailEditorPage> {
       child: Scaffold(
         backgroundColor: const Color(0xFFF8FAFC),
         appBar: AppBar(
-          title: Text(
-            '编辑第${widget.lesson.lesson}课',
-            style: const TextStyle(
-              fontWeight: FontWeight.bold,
-              color: Colors.white,
-            ),
+          title: Row(
+            children: [
+              Text(
+                '编辑第${widget.lesson.lesson}课',
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                ),
+              ),
+              if (_hasChanges) ...[
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Colors.orange,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Text(
+                    '未保存',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ],
+            ],
           ),
           backgroundColor: const Color(0xFF3B82F6),
           foregroundColor: Colors.white,
@@ -318,12 +444,33 @@ class _LessonDetailEditorPageState extends State<LessonDetailEditorPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              '基本信息',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-              ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  '基本信息',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: Colors.blue[50],
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: Colors.blue[200]!),
+                  ),
+                  child: Text(
+                    '词汇: ${_vocabularyControllers.length} | 句子: ${_sentenceControllers.length} | 问题: ${_questionControllers.length}',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Colors.blue[700],
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 16),
             
@@ -348,11 +495,14 @@ class _LessonDetailEditorPageState extends State<LessonDetailEditorPage> {
             
             TextField(
               controller: _contentController,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: '课程内容',
-                border: OutlineInputBorder(),
+                border: const OutlineInputBorder(),
+                counterText: '${_contentController.text.length} 字符',
+                helperText: '建议100-500字符',
               ),
               maxLines: 3,
+              maxLength: 1000,
             ),
           ],
         ),
@@ -683,7 +833,7 @@ class _LessonDetailEditorPageState extends State<LessonDetailEditorPage> {
                         const SizedBox(width: 8),
                         Expanded(
                           child: TextField(
-                            controller: controllers['optionD'],
+                            controller: controllers['optionD'] as TextEditingController,
                             decoration: const InputDecoration(
                               labelText: '选项 D',
                               border: OutlineInputBorder(),

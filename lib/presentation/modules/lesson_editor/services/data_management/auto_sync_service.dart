@@ -3,7 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'enhanced_sync_service.dart';
 import 'lesson_manager_service.dart';
-import 'supabase_service.dart';
+import '../database/supabase_service.dart';
 
 /// 自动同步服务 - 负责自动将 Supabase 数据加载到课程列表
 class AutoSyncService {
@@ -34,29 +34,21 @@ class AutoSyncService {
     if (_isInitialized) return;
 
     try {
-      print('🚀 初始化自动同步服务...');
+      print('🚀 初始化同步服务...');
 
       // 加载配置
       await _loadConfiguration();
 
-      // 设置连接检查定时器
-      _setupConnectionCheck();
-
-      // 如果 Supabase 已连接，立即执行一次同步
+      // 如果 Supabase 已连接，立即执行一次同步（仅启动时）
       if (_supabaseService.isInitialized) {
         await _performInitialSync();
       }
 
-      // 启动自动同步
-      if (_isAutoSyncEnabled) {
-        _startAutoSync();
-      }
-
       _isInitialized = true;
-      print('✅ 自动同步服务初始化完成');
+      print('✅ 同步服务初始化完成（仅启动时同步）');
 
     } catch (e) {
-      print('❌ 自动同步服务初始化失败: $e');
+      print('❌ 同步服务初始化失败: $e');
     }
   }
 
@@ -84,36 +76,16 @@ class AutoSyncService {
     }
   }
 
-  /// 设置连接检查定时器
+  /// 设置连接检查定时器（已禁用自动同步）
   void _setupConnectionCheck() {
-    _connectionCheckTimer?.cancel();
-    _connectionCheckTimer = Timer.periodic(
-      const Duration(seconds: 30), // 每30秒检查一次连接
-      (_) => _checkConnectionAndSync(),
-    );
+    // 不再设置连接检查定时器，因为已禁用自动同步
+    print('ℹ️ 连接检查定时器已禁用（仅启动时同步）');
   }
 
-  /// 检查连接并同步
+  /// 检查连接并同步（已禁用）
   Future<void> _checkConnectionAndSync() async {
-    if (!_isAutoSyncEnabled) return;
-
-    try {
-      // 检查 Supabase 连接状态
-      if (_supabaseService.isInitialized) {
-        // 如果自动同步定时器没有运行，启动它
-        if (_autoSyncTimer == null) {
-          _startAutoSync();
-        }
-      } else {
-        // 如果连接断开，停止自动同步
-        if (_autoSyncTimer != null) {
-          _stopAutoSync();
-          print('⚠️ Supabase 连接断开，暂停自动同步');
-        }
-      }
-    } catch (e) {
-      print('⚠️ 连接检查失败: $e');
-    }
+    // 已禁用自动同步，此方法不再执行任何操作
+    return;
   }
 
   /// 执行初始同步
@@ -127,17 +99,18 @@ class AutoSyncService {
         print('📤 已上传默认数据到远程');
       }
 
-      // 执行智能同步
-      final syncResult = await _enhancedSync.smartSync();
+      // 强制同步远程数据到本地缓存，确保本地缓存与远程数据库一致
+      print('🔄 强制同步远程数据到本地缓存...');
+      final forceSyncResult = await _enhancedSync.forceRemoteToLocalSync();
       
-      if (syncResult['success']) {
-        print('✅ 初始同步完成');
+      if (forceSyncResult['success']) {
+        print('✅ 远程数据已同步到本地缓存');
         
         // 通知同步状态
         _syncStatusController.add({
           'type': 'initial_sync_completed',
           'success': true,
-          'message': '初始同步完成',
+          'message': '初始同步完成，本地缓存已更新',
           'timestamp': DateTime.now().toIso8601String(),
         });
 
@@ -145,12 +118,23 @@ class AutoSyncService {
         _lessonManager.setSource(LessonSource.mixed);
         
       } else {
-        print('⚠️ 初始同步失败: ${syncResult['message']}');
+        print('⚠️ 强制同步失败: ${forceSyncResult['message']}');
+        
+        // 如果强制同步失败，尝试智能同步作为备选
+        print('🔄 尝试智能同步作为备选方案...');
+        final syncResult = await _enhancedSync.smartSync();
+        
+        if (syncResult['success']) {
+          print('✅ 智能同步完成');
+          _lessonManager.setSource(LessonSource.mixed);
+        } else {
+          print('❌ 所有同步方式都失败了');
+        }
         
         _syncStatusController.add({
           'type': 'initial_sync_failed',
           'success': false,
-          'message': syncResult['message'],
+          'message': '同步失败: ${forceSyncResult['message']}',
           'timestamp': DateTime.now().toIso8601String(),
         });
       }
@@ -167,84 +151,23 @@ class AutoSyncService {
     }
   }
 
-  /// 启动自动同步
+  /// 启动自动同步（已禁用）
   void _startAutoSync() {
-    if (!_isAutoSyncEnabled || !_supabaseService.isInitialized) {
-      return;
-    }
-
-    _autoSyncTimer?.cancel();
-    _autoSyncTimer = Timer.periodic(
-      Duration(minutes: _syncIntervalMinutes),
-      (_) => _performAutoSync(),
-    );
-
-    print('⏰ 自动同步已启动，间隔: $_syncIntervalMinutes 分钟');
+    // 已禁用自动同步，此方法不再执行任何操作
+    print('ℹ️ 自动同步已禁用（仅启动时同步）');
   }
 
-  /// 停止自动同步
+  /// 停止自动同步（已禁用）
   void _stopAutoSync() {
-    _autoSyncTimer?.cancel();
-    _autoSyncTimer = null;
-    print('⏰ 自动同步已停止');
+    // 已禁用自动同步，此方法不再执行任何操作
+    print('ℹ️ 自动同步已禁用（仅启动时同步）');
   }
 
-  /// 执行自动同步
+  /// 执行自动同步（已禁用）
   Future<void> _performAutoSync() async {
-    if (!_isAutoSyncEnabled || !_supabaseService.isInitialized) {
-      return;
-    }
-
-    try {
-      print('🔄 执行自动同步...');
-
-      // 执行增量同步
-      final syncResult = await _enhancedSync.incrementalSync();
-      
-      if (syncResult['success']) {
-        final changedCount = syncResult['changes']['changed_lessons_count'] ?? 0;
-        
-        if (changedCount > 0) {
-          print('✅ 自动同步完成，更新了 $changedCount 个课程');
-          
-          _syncStatusController.add({
-            'type': 'auto_sync_completed',
-            'success': true,
-            'message': '自动同步完成，更新了 $changedCount 个课程',
-            'changed_count': changedCount,
-            'timestamp': DateTime.now().toIso8601String(),
-          });
-        } else {
-          print('✅ 自动同步完成，数据已是最新');
-          
-          _syncStatusController.add({
-            'type': 'auto_sync_no_changes',
-            'success': true,
-            'message': '数据已是最新',
-            'timestamp': DateTime.now().toIso8601String(),
-          });
-        }
-      } else {
-        print('⚠️ 自动同步失败: ${syncResult['message']}');
-        
-        _syncStatusController.add({
-          'type': 'auto_sync_failed',
-          'success': false,
-          'message': syncResult['message'],
-          'timestamp': DateTime.now().toIso8601String(),
-        });
-      }
-
-    } catch (e) {
-      print('❌ 自动同步异常: $e');
-      
-      _syncStatusController.add({
-        'type': 'auto_sync_error',
-        'success': false,
-        'message': '自动同步异常: $e',
-        'timestamp': DateTime.now().toIso8601String(),
-      });
-    }
+    // 已禁用自动同步，此方法不再执行任何操作
+    print('ℹ️ 自动同步已禁用（仅启动时同步）');
+    return;
   }
 
   /// 手动触发同步
@@ -329,14 +252,14 @@ class AutoSyncService {
     });
   }
 
-  /// 获取自动同步状态
+  /// 获取同步状态
   Map<String, dynamic> getStatus() {
     return {
       'is_initialized': _isInitialized,
-      'is_auto_sync_enabled': _isAutoSyncEnabled,
-      'sync_interval_minutes': _syncIntervalMinutes,
-      'is_auto_sync_running': _autoSyncTimer != null,
-      'is_connection_check_running': _connectionCheckTimer != null,
+      'is_auto_sync_enabled': false, // 已禁用自动同步
+      'sync_mode': 'startup_only', // 仅启动时同步
+      'is_auto_sync_running': false, // 不再运行自动同步
+      'is_connection_check_running': false, // 不再检查连接
       'supabase_connected': _supabaseService.isInitialized,
       'lesson_manager_source': _lessonManager.currentSource.toString(),
     };

@@ -62,7 +62,7 @@ class AppTheme {
       ),
       
       // 卡片主题
-      cardTheme: CardTheme(
+      cardTheme: CardThemeData(
         color: cardColor,
         elevation: 2,
         shadowColor: Colors.black.withOpacity(0.1),
@@ -317,7 +317,7 @@ class AppTheme {
       ),
       
       // 卡片主题
-      cardTheme: CardTheme(
+      cardTheme: CardThemeData(
         color: const Color(0xFF1F2937),
         elevation: 2,
         shadowColor: Colors.black.withOpacity(0.3),

@@ -2,7 +2,7 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:uuid/uuid.dart';
 import '../../domain/entities/progress_entity.dart';
 import '../../domain/repositories/progress_repository.dart';
-import '../../services/supabase_service.dart';
+import '../../presentation/modules/lesson_editor/lesson_editor_module.dart';
 import '../../services/storage/local_storage_service.dart';
 
 /// 学习进度仓库实现类
@@ -35,16 +35,16 @@ class ProgressRepositoryImpl implements ProgressRepository {
       if (isOnline) {
         try {
           // 优先从远程获取
-          final remoteProgress = await _supabaseService.getUserProgress(
-            userId: userId,
-            sessionId: sessionId,
-          );
+          final remoteProgressList = await _supabaseService.getAllProgress();
           
-          if (remoteProgress != null) {
+          if (remoteProgressList.isNotEmpty) {
             print('✅ 从远程数据库获取到学习进度');
+            // 取第一个进度记录
+            final remoteProgress = remoteProgressList.first;
             // 同步到本地
             await _localStorageService.saveProgress(remoteProgress);
-            return remoteProgress;
+            // 转换为ProgressEntity
+            return ProgressEntity.fromJson(remoteProgress);
           }
         } catch (error) {
           print('⚠️ 从远程获取进度失败: $error，尝试从本地获取');
@@ -52,10 +52,10 @@ class ProgressRepositoryImpl implements ProgressRepository {
       }
       
       // 从本地获取
-      final localProgress = await _localStorageService.loadProgress();
+      final localProgress = await _localStorageService.getProgress();
       if (localProgress != null) {
         print('✅ 从本地存储获取到学习进度');
-        return localProgress;
+        return ProgressEntity.fromJson(localProgress);
       }
       
       print('ℹ️ 没有找到学习进度记录');
@@ -87,7 +87,7 @@ class ProgressRepositoryImpl implements ProgressRepository {
       );
       
       // 先保存到本地
-      await _localStorageService.saveProgress(progress);
+      await _localStorageService.saveProgress(progress.toJson());
       print('✅ 已保存到本地存储');
       
       // 检查网络连接
@@ -97,16 +97,15 @@ class ProgressRepositoryImpl implements ProgressRepository {
       if (isOnline) {
         try {
           // 同步到远程数据库
-          final remoteProgress = await _supabaseService.createUserProgress(
-            userId: userId,
+          final success = await _supabaseService.saveProgress(
+            lessonNumber: progress.currentLessonIndex + 1,
+            progress: progress.toJson(),
             sessionId: sessionId,
-            totalLessons: totalLessons,
           );
           
-          // 更新本地存储的ID
-          await _localStorageService.saveProgress(remoteProgress);
-          print('✅ 已同步到远程数据库');
-          return remoteProgress;
+          if (success) {
+            print('✅ 已同步到远程数据库');
+          }
         } catch (error) {
           print('⚠️ 同步到远程失败: $error，但本地创建成功');
         }
@@ -131,7 +130,10 @@ class ProgressRepositoryImpl implements ProgressRepository {
       print('💾 更新学习进度: 第${lessonNumber}课 (索引${lessonIndex})');
       
       // 先从本地获取当前进度
-      final currentProgress = await _localStorageService.loadProgress();
+      final currentProgressData = await _localStorageService.getProgress();
+      final currentProgress = currentProgressData != null 
+          ? ProgressEntity.fromJson(currentProgressData) 
+          : null;
       
       ProgressEntity updatedProgress;
       
@@ -155,7 +157,7 @@ class ProgressRepositoryImpl implements ProgressRepository {
       }
       
       // 保存到本地
-      await _localStorageService.saveProgress(updatedProgress);
+      await _localStorageService.saveProgress(updatedProgress.toJson());
       print('✅ 已更新本地进度');
       
       // 检查网络连接
@@ -165,18 +167,15 @@ class ProgressRepositoryImpl implements ProgressRepository {
       if (isOnline) {
         try {
           // 同步到远程数据库
-          final remoteProgress = await _supabaseService.updateUserProgress(
-            userId: userId,
-            sessionId: sessionId,
-            lessonIndex: lessonIndex,
+          final success = await _supabaseService.saveProgress(
             lessonNumber: lessonNumber,
-            totalLessons: totalLessons,
+            progress: updatedProgress.toJson(),
+            sessionId: sessionId,
           );
           
-          // 更新本地存储
-          await _localStorageService.saveProgress(remoteProgress);
-          print('✅ 已同步到远程数据库');
-          return remoteProgress;
+          if (success) {
+            print('✅ 已同步到远程数据库');
+          }
         } catch (error) {
           print('⚠️ 同步到远程失败: $error，但本地更新成功');
         }
@@ -197,8 +196,8 @@ class ProgressRepositoryImpl implements ProgressRepository {
     try {
       print('🗑️ 清除学习进度...');
       
-      // 清除本地进度
-      await _localStorageService.clearProgress();
+      // 清除本地进度 - 通过删除进度数据实现
+      await _localStorageService.saveProgress({});
       print('✅ 已清除本地进度');
       
       // 检查网络连接
@@ -207,9 +206,9 @@ class ProgressRepositoryImpl implements ProgressRepository {
       
       if (isOnline) {
         try {
-          // 清除远程进度
-          await _supabaseService.clearUserProgress(
-            userId: userId,
+          // 清除远程进度 - 通过删除进度数据实现
+          await _supabaseService.deleteProgress(
+            lessonNumber: 0, // 使用0表示清除所有进度
             sessionId: sessionId,
           );
           print('✅ 已清除远程进度');
@@ -283,12 +282,10 @@ class ProgressRepositoryImpl implements ProgressRepository {
         return false;
       }
       
-      await _supabaseService.updateUserProgress(
-        userId: progress.userId,
-        sessionId: progress.sessionId,
-        lessonIndex: progress.currentLessonIndex,
+      await _supabaseService.saveProgress(
         lessonNumber: progress.currentLessonNumber,
-        totalLessons: progress.totalLessons,
+        progress: progress.toJson(),
+        sessionId: progress.sessionId,
       );
       
       print('✅ 进度同步成功');
@@ -316,16 +313,16 @@ class ProgressRepositoryImpl implements ProgressRepository {
         return null;
       }
       
-      final remoteProgress = await _supabaseService.getUserProgress(
-        userId: userId,
+      final remoteProgressList = await _supabaseService.getAllProgress(
         sessionId: sessionId,
       );
       
-      if (remoteProgress != null) {
+      if (remoteProgressList.isNotEmpty) {
+        final remoteProgress = remoteProgressList.first;
         // 更新本地存储
         await _localStorageService.saveProgress(remoteProgress);
         print('✅ 从远程同步进度成功');
-        return remoteProgress;
+        return ProgressEntity.fromJson(remoteProgress);
       } else {
         print('ℹ️ 远程没有找到进度记录');
         return null;

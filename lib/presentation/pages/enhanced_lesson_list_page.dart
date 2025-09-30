@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'dart:async';
-import '../../services/auto_sync_service.dart';
-import '../../services/lesson_manager_service.dart';
-import '../../services/supabase_service.dart';
+import '../modules/lesson_editor/lesson_editor_module.dart';
 import '../../models/lesson.dart';
 
 class EnhancedLessonListPage extends StatefulWidget {

@@ -1,4 +1,4 @@
-import '../services/supabase_service.dart';
+import '../presentation/modules/lesson_editor/lesson_editor_module.dart';
 
 class DatabaseInspector {
   static Future<Map<String, dynamic>> inspectLessonsTable() async {

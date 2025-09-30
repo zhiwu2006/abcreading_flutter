@@ -2,10 +2,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
-import 'supabase_service.dart';
+import '../database/supabase_service.dart';
 import 'lesson_manager_service.dart';
-import '../models/lesson.dart';
-import '../data/default_lessons.dart';
+import '../../../../../models/lesson.dart';
+import '../../../../../data/default_lessons.dart';
 
 /// 同步冲突解决策略
 enum ConflictResolutionStrategy {
