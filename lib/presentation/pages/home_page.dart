@@ -34,6 +34,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   final SyncProgressService _progressService = SyncProgressService();
   bool _isLoadingProgress = true;
   bool _showChrome = true; // 控制"第几课"标题栏与Tab栏显示
+  // 课程列表滚动控制与行高估算（用于首字母导航）
+  final ScrollController _lessonListScrollController = ScrollController();
+  static const double _lessonTileEstimatedHeight = 72.0;
 
   @override
   void initState() {
@@ -46,6 +49,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _ttsService.stop();
+    _lessonListScrollController.dispose();
     super.dispose();
   }
 
@@ -831,16 +835,19 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             padding: const EdgeInsets.all(16),
             child: Row(
               children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: Colors.green[100],
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Icon(
-                    Icons.list,
-                    color: Colors.green[600],
-                    size: 16,
+                GestureDetector(
+                  onTap: _showAlphaNavigator,
+                  child: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: Colors.green[100],
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Icon(
+                      Icons.list,
+                      color: Colors.green[600],
+                      size: 16,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -868,49 +875,115 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             ),
           ),
           const Divider(height: 1),
-          ...defaultLessons.asMap().entries.map((entry) {
-            final index = entry.key;
-            final lesson = entry.value;
-            final isSelected = index == currentLessonIndex;
+          // 使用可滚动控制器以支持首字母导航
+          ListView.builder(
+            controller: _lessonListScrollController,
+            shrinkWrap: true,
+            physics: const ClampingScrollPhysics(),
+            itemCount: defaultLessons.length,
+            itemBuilder: (context, index) {
+              final lesson = defaultLessons[index];
+              final isSelected = index == currentLessonIndex;
 
-            return ListTile(
-              leading: CircleAvatar(
-                backgroundColor: isSelected ? Colors.blue : Colors.grey[300],
-                child: Text(
-                  '${lesson.lesson}',
-                  style: TextStyle(
-                    color: isSelected ? Colors.white : Colors.grey[600],
-                    fontWeight: FontWeight.bold,
+              return ListTile(
+                leading: CircleAvatar(
+                  backgroundColor: isSelected ? Colors.blue : Colors.grey[300],
+                  child: Text(
+                    '${lesson.lesson}',
+                    style: TextStyle(
+                      color: isSelected ? Colors.white : Colors.grey[600],
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
-              ),
-              title: Text(
-                lesson.title,
-                style: TextStyle(
-                  fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                  color: isSelected ? Colors.blue : Colors.black87,
+                title: Text(
+                  lesson.title,
+                  style: TextStyle(
+                    fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                    color: isSelected ? Colors.blue : Colors.black87,
+                  ),
                 ),
-              ),
-              subtitle: Text(
-                '${lesson.vocabulary.length}个生词 • ${lesson.questions.length}道练习题',
-                style: TextStyle(
-                  color: Colors.grey[600],
-                  fontSize: 12,
+                subtitle: Text(
+                  '${lesson.vocabulary.length}个生词 • ${lesson.questions.length}道练习题',
+                  style: TextStyle(
+                    color: Colors.grey[600],
+                    fontSize: 12,
+                  ),
                 ),
-              ),
-              selected: isSelected,
-              selectedTileColor: Colors.blue[50],
-              onTap: () {
-                setState(() {
-                  currentLessonIndex = index;
-                });
-                _saveProgress(); // 保存进度
-                Navigator.pop(context);
-              },
-            );
-          }).toList(),
+                selected: isSelected,
+                selectedTileColor: Colors.blue[50],
+                onTap: () {
+                  setState(() {
+                    currentLessonIndex = index;
+                  });
+                  _saveProgress(); // 保存进度
+                  Navigator.pop(context);
+                },
+              );
+            },
+          ),
+          
         ],
       ),
+    );
+  }
+
+  /// 显示首字母导航
+  void _showAlphaNavigator() {
+    // 收集所有课程标题首字符
+    final initialsSet = <String>{};
+    for (final l in defaultLessons) {
+      final t = l.title.trim();
+      if (t.isEmpty) continue;
+      final ch = t[0].toUpperCase();
+      final isAZ = RegExp(r'[A-Z]').hasMatch(ch);
+      initialsSet.add(isAZ ? ch : '#');
+    }
+    final initials = initialsSet.toList()..sort();
+
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (context) {
+        return Padding(
+          padding: const EdgeInsets.all(16),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: initials
+                .map((c) => ActionChip(
+                      label: Text(c),
+                      onPressed: () {
+                        Navigator.pop(context);
+                        _jumpToInitial(c);
+                      },
+                    ))
+                .toList(),
+          ),
+        );
+      },
+    );
+  }
+
+  void _jumpToInitial(String initial) {
+    int targetIndex = 0;
+    for (int i = 0; i < defaultLessons.length; i++) {
+      final t = defaultLessons[i].title.trim();
+      if (t.isEmpty) continue;
+      final ch = t[0].toUpperCase();
+      final key = RegExp(r'[A-Z]').hasMatch(ch) ? ch : '#';
+      if (key == initial) {
+        targetIndex = i;
+        break;
+      }
+    }
+    final offset = targetIndex * _lessonTileEstimatedHeight;
+    _lessonListScrollController.animateTo(
+      offset,
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeOut,
     );
   }
 
