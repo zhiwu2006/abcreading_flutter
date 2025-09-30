@@ -836,7 +836,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             child: Row(
               children: [
                 GestureDetector(
-                  onTap: _showAlphaNavigator,
+                  onTap: _showDigitNavigator,
                   child: Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
@@ -928,18 +928,16 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     );
   }
 
-  /// 显示首字母导航
-  void _showAlphaNavigator() {
-    // 收集所有课程标题首字符
-    final initialsSet = <String>{};
+  /// 显示按课号首位数字导航（例如 3044 → 3）
+  void _showDigitNavigator() {
+    // 收集所有课程课号首位数字
+    final digitsSet = <String>{};
     for (final l in defaultLessons) {
-      final t = l.title.trim();
-      if (t.isEmpty) continue;
-      final ch = t[0].toUpperCase();
-      final isAZ = RegExp(r'[A-Z]').hasMatch(ch);
-      initialsSet.add(isAZ ? ch : '#');
+      final numStr = l.lesson.toString();
+      if (numStr.isEmpty) continue;
+      digitsSet.add(numStr[0]);
     }
-    final initials = initialsSet.toList()..sort();
+    final digits = digitsSet.toList()..sort();
 
     showModalBottomSheet(
       context: context,
@@ -952,12 +950,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           child: Wrap(
             spacing: 8,
             runSpacing: 8,
-            children: initials
+            children: digits
                 .map((c) => ActionChip(
                       label: Text(c),
                       onPressed: () {
                         Navigator.pop(context);
-                        _jumpToInitial(c);
+                        _jumpToDigit(c);
                       },
                     ))
                 .toList(),
@@ -967,14 +965,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     );
   }
 
-  void _jumpToInitial(String initial) {
+  void _jumpToDigit(String digit) {
     int targetIndex = 0;
     for (int i = 0; i < defaultLessons.length; i++) {
-      final t = defaultLessons[i].title.trim();
-      if (t.isEmpty) continue;
-      final ch = t[0].toUpperCase();
-      final key = RegExp(r'[A-Z]').hasMatch(ch) ? ch : '#';
-      if (key == initial) {
+      final numStr = defaultLessons[i].lesson.toString();
+      if (numStr.isEmpty) continue;
+      if (numStr.startsWith(digit)) {
         targetIndex = i;
         break;
       }
