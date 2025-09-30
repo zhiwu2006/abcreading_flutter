@@ -240,16 +240,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             tooltip: '重置学习进度',
           ),
           IconButton(
-            icon: const Icon(Icons.info_outline),
-            onPressed: () => _showInfoDialog(),
-          ),
-          IconButton(
-            icon: const Icon(Icons.search, color: Colors.red, size: 30),
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('搜索按钮被点击了！')),
-              );
-            },
+            icon: const Icon(Icons.search),
+            onPressed: () => _showSearchDialog(),
             tooltip: '全局搜索',
           ),
         ],
