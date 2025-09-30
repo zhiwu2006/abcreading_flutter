@@ -225,11 +225,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.search, color: Colors.white),
-            onPressed: () => _showSearchDialog(),
-            tooltip: '全局搜索',
-          ),
-          IconButton(
             icon: const Icon(Icons.edit_note),
             onPressed: () => _navigateToLessonEditor(),
             tooltip: '课程编辑器',
@@ -247,6 +242,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           IconButton(
             icon: const Icon(Icons.info_outline),
             onPressed: () => _showInfoDialog(),
+          ),
+          IconButton(
+            icon: const Icon(Icons.search, color: Colors.white),
+            onPressed: () => _showSearchDialog(),
+            tooltip: '全局搜索',
           ),
         ],
       ),
