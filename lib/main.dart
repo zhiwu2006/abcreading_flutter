@@ -1088,7 +1088,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   ),
                 ),
                 const SizedBox(width: 12),
-                const Column(
+                const Expanded(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
@@ -1108,14 +1108,19 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     ),
                   ],
                 ),
-                const Spacer(),
                 if (_filterDigit != null)
-                  InputChip(
-                    label: Text('前缀: ${_filterDigit!}')
-                        ,
-                    onDeleted: () {
-                      setState(() => _filterDigit = null);
-                    },
+                  Flexible(
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: InputChip(
+                        label: Text('前缀: ${_filterDigit!}'),
+                        visualDensity: const VisualDensity(horizontal: -3, vertical: -3),
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        onDeleted: () {
+                          setState(() => _filterDigit = null);
+                        },
+                      ),
+                    ),
                   ),
               ],
             ),
