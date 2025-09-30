@@ -538,12 +538,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 const SizedBox(height: 16),
                 _buildLessonList(),
                 const SizedBox(height: 16),
-                _buildEnhancedLessonListSection(),
-                const SizedBox(height: 16),
-                _buildAutoRefreshLessonListSection(),
-                const SizedBox(height: 16),
-                _buildCacheDebugSection(),
-                const SizedBox(height: 16),
                 _buildLessonSourceSection(),
                 const SizedBox(height: 16),
                 _buildSupabaseSection(),
@@ -605,29 +599,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               ],
             ),
           ),
-          const Divider(height: 1),
-          ListTile(
-            leading: Icon(
-              Icons.list_alt,
-              color: Colors.teal[600],
-            ),
-            title: const Text('查看课程列表'),
-            subtitle: const Text(
-              '自动加载最新的Supabase课程数据',
-              style: TextStyle(
-                fontSize: 12,
-              ),
-            ),
-            onTap: () async {
-              Navigator.pop(context); // 关闭drawer
-              await Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const EnhancedLessonListPage(),
-                ),
-              );
-            },
-          ),
+          // 已精简：功能内联到课程列表刷新
         ],
       ),
     );
@@ -683,29 +655,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               ],
             ),
           ),
-          const Divider(height: 1),
-          ListTile(
-            leading: Icon(
-              Icons.refresh,
-              color: Colors.orange[600],
-            ),
-            title: const Text('自动刷新课程列表'),
-            subtitle: const Text(
-              '自动检测并刷新同步后的课程数据',
-              style: TextStyle(
-                fontSize: 12,
-              ),
-            ),
-            onTap: () async {
-              Navigator.pop(context); // 关闭drawer
-              await Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const AutoRefreshLessonListPage(),
-                ),
-              );
-            },
-          ),
+          // 已精简：仅保留正式用户项
         ],
       ),
     );
