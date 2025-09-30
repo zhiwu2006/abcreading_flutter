@@ -357,12 +357,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 const SizedBox(height: 16),
                 _buildLessonList(),
                 const SizedBox(height: 16),
-                _buildEnhancedLessonListSection(),
-                const SizedBox(height: 16),
-                _buildAutoRefreshLessonListSection(),
-                const SizedBox(height: 16),
-                _buildCacheDebugSection(),
-                const SizedBox(height: 16),
+                // 正式用户保留项
                 _buildLessonSourceSection(),
                 const SizedBox(height: 16),
                 _buildSupabaseSection(),
@@ -425,28 +420,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             ),
           ),
           const Divider(height: 1),
-          ListTile(
-            leading: Icon(
-              Icons.list_alt,
-              color: Colors.teal[600],
-            ),
-            title: const Text('查看课程列表'),
-            subtitle: const Text(
-              '自动加载最新的Supabase课程数据',
-              style: TextStyle(
-                fontSize: 12,
-              ),
-            ),
-            onTap: () async {
-              Navigator.pop(context); // 关闭drawer
-              await Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const EnhancedLessonListPage(),
-                ),
-              );
-            },
-          ),
+          // 已裁剪：此区块功能并入课程列表/刷新
         ],
       ),
     );
@@ -503,28 +477,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             ),
           ),
           const Divider(height: 1),
-          ListTile(
-            leading: Icon(
-              Icons.refresh,
-              color: Colors.orange[600],
-            ),
-            title: const Text('自动刷新课程列表'),
-            subtitle: const Text(
-              '自动检测并刷新同步后的课程数据',
-              style: TextStyle(
-                fontSize: 12,
-              ),
-            ),
-            onTap: () async {
-              Navigator.pop(context); // 关闭drawer
-              await Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const AutoRefreshLessonListPage(),
-                ),
-              );
-            },
-          ),
+          // 已裁剪：此区块功能并入“刷新课程列表”
         ],
       ),
     );
@@ -581,67 +534,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             ),
           ),
           const Divider(height: 1),
-          ListTile(
-            leading: Icon(
-              Icons.info_outline,
-              color: Colors.red[600],
-            ),
-            title: const Text('检查缓存状态'),
-            subtitle: const Text('查看当前缓存数据状态'),
-            onTap: () async {
-              Navigator.pop(context); // 关闭drawer
-              await CacheDebugTool.printDebugInfo();
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('调试信息已输出到控制台'),
-                  duration: Duration(seconds: 2),
-                ),
-              );
-            },
-          ),
-          ListTile(
-            leading: Icon(
-              Icons.refresh,
-              color: Colors.red[600],
-            ),
-            title: const Text('强制重新加载缓存'),
-            subtitle: const Text('重新从存储加载缓存数据'),
-            onTap: () async {
-              Navigator.pop(context); // 关闭drawer
-
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('正在重新加载缓存...'),
-                  duration: Duration(seconds: 1),
-                ),
-              );
-
-              final result = await CacheDebugTool.forceReloadCache();
-
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(result['success']
-                      ? '缓存重新加载成功，共 ${result['lessons_count']} 个课程'
-                      : '缓存重新加载失败: ${result['error']}'),
-                  backgroundColor:
-                      result['success'] ? Colors.green : Colors.red,
-                  duration: const Duration(seconds: 3),
-                ),
-              );
-            },
-          ),
-          ListTile(
-            leading: Icon(
-              Icons.sync_alt,
-              color: Colors.red[600],
-            ),
-            title: const Text('刷新界面Provider'),
-            subtitle: const Text('强制刷新课程列表和进度显示'),
-            onTap: () async {
-              Navigator.pop(context); // 关闭drawer
-              ProviderRefreshTool.showProviderStatusDialog(context);
-            },
-          ),
+          // 建议仅 Debug 显示，正式版本裁剪
+          // 建议仅 Debug 显示，正式版本裁剪
+          // 建议仅 Debug 显示，正式版本裁剪
         ],
       ),
     );
