@@ -170,6 +170,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   // 课程列表滚动控制（用于数字导航）
   final ScrollController _lessonListScrollController = ScrollController();
   static const double _lessonTileEstimatedHeight = 72.0;
+  String? _filterDigit; // 课程编号首位数字过滤
 
   @override
   void initState() {
@@ -1107,6 +1108,15 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     ),
                   ],
                 ),
+                const Spacer(),
+                if (_filterDigit != null)
+                  InputChip(
+                    label: Text('前缀: ${_filterDigit!}')
+                        ,
+                    onDeleted: () {
+                      setState(() => _filterDigit = null);
+                    },
+                  ),
               ],
             ),
           ),
@@ -1115,10 +1125,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             controller: _lessonListScrollController,
             shrinkWrap: true,
             physics: const ClampingScrollPhysics(),
-            itemCount: defaultLessons.length,
+            itemCount: _getDigitFilteredLessons().length,
             itemBuilder: (context, index) {
-              final lesson = defaultLessons[index];
-              final isSelected = index == currentLessonIndex;
+              final lessons = _getDigitFilteredLessons();
+              final lesson = lessons[index];
+              final originalIndex = defaultLessons.indexOf(lesson);
+              final isSelected = originalIndex == currentLessonIndex;
 
               return ListTile(
                 leading: CircleAvatar(
@@ -1149,7 +1161,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 selectedTileColor: Colors.blue[50],
                 onTap: () {
                   setState(() {
-                    currentLessonIndex = index;
+                    currentLessonIndex = originalIndex;
                   });
                   _saveProgress();
                   Navigator.pop(context);
@@ -1182,36 +1194,35 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           child: Wrap(
             spacing: 8,
             runSpacing: 8,
-            children: digits
+            children: [
+              ActionChip(
+                label: const Text('全部'),
+                onPressed: () {
+                  Navigator.pop(context);
+                  setState(() => _filterDigit = null);
+                },
+              ),
+              ...digits
                 .map((d) => ActionChip(
                       label: Text(d),
                       onPressed: () {
                         Navigator.pop(context);
-                        _jumpToDigit(d);
+                        setState(() => _filterDigit = d);
                       },
                     ))
-                .toList(),
+              ,
+            ],
           ),
         );
       },
     );
   }
 
-  void _jumpToDigit(String digit) {
-    int targetIndex = 0;
-    for (int i = 0; i < defaultLessons.length; i++) {
-      final s = defaultLessons[i].lesson.toString();
-      if (s.startsWith(digit)) {
-        targetIndex = i;
-        break;
-      }
-    }
-    final offset = targetIndex * _lessonTileEstimatedHeight;
-    _lessonListScrollController.animateTo(
-      offset,
-      duration: const Duration(milliseconds: 300),
-      curve: Curves.easeOut,
-    );
+  List<Lesson> _getDigitFilteredLessons() {
+    if (_filterDigit == null || _filterDigit!.isEmpty) return defaultLessons;
+    return defaultLessons
+        .where((l) => l.lesson.toString().startsWith(_filterDigit!))
+        .toList();
   }
 
   Widget _buildLessonSelector() {
