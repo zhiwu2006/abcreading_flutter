@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
 import 'dart:io';
 import '../../../../models/lesson.dart';
+import '../../../../data/default_lessons.dart';
 import 'services/data_management/lesson_manager_service.dart';
 import 'services/data_management/incremental_sync_service.dart';
 import 'lesson_detail_editor_page.dart';
@@ -51,6 +52,18 @@ class _LessonEditorPageState extends State<LessonEditorPage> {
     } catch (e) {
       return false;
     }
+  }
+
+  /// 规范化可能带前导零的课号，如 000/001/010 -> 0/1/10
+  String _normalizeLessonNumbersInRawJson(String raw) {
+    // 仅替换数值型的 lesson 字段，不动字符串
+    return raw.replaceAllMapped(
+      RegExp(r'"lesson"\s*:\s*(\d+)'),
+      (m) {
+        final parsed = int.tryParse(m.group(1) ?? '0') ?? 0;
+        return '"lesson": $parsed';
+      },
+    );
   }
 
   /// 验证课程数据
@@ -414,7 +427,14 @@ class _LessonEditorPageState extends State<LessonEditorPage> {
 
     try {
       // 尝试解析JSON（后台）
-      dynamic jsonData = await compute(jsonDecode, raw);
+      dynamic jsonData;
+      try {
+        jsonData = await compute(jsonDecode, raw);
+      } catch (e) {
+        // 若因为如 000 这样的前导零导致失败，则先做一次规范化再解析
+        final normalizedRaw = _normalizeLessonNumbersInRawJson(raw);
+        jsonData = await compute(jsonDecode, normalizedRaw);
+      }
       List<Lesson> newLessons = [];
 
       if (jsonData is List) {
@@ -435,53 +455,27 @@ class _LessonEditorPageState extends State<LessonEditorPage> {
         throw Exception('没有找到有效的课程数据');
       }
 
-      // 规范化课号：当课号<=0 或与现有课号冲突时，自动分配新课号
+      // 严格模式：保留输入课号，不自动分配；若<=0或冲突则直接报错
       try {
-        final existingLessonNumbers = <int>{};
-        for (final l in defaultLessons) {
-          existingLessonNumbers.add(l.lesson);
-        }
+        final localExisting = await LessonManagerService.instance.getLocalLessons();
+        final existingLessonNumbers = localExisting.map((l) => l.lesson).toSet();
 
-        // 计算当前最大课号
-        int maxLessonNumber = 0;
-        for (final num in existingLessonNumbers) {
-          if (num > maxLessonNumber) maxLessonNumber = num;
-        }
+        final conflicts = <int>[];
+        final invalid = <int>[];
 
-        // 构造规范化后的列表
-        final normalized = <Lesson>[];
         for (final l in newLessons) {
-          int candidate = l.lesson;
-          bool needAssign = candidate <= 0 || existingLessonNumbers.contains(candidate);
-          if (needAssign) {
-            // 找到下一个未占用的课号
-            int next = maxLessonNumber + 1;
-            while (existingLessonNumbers.contains(next)) {
-              next++;
-            }
-            candidate = next;
-            existingLessonNumbers.add(candidate);
-            maxLessonNumber = candidate;
-          } else {
-            // 不冲突则直接占用
-            existingLessonNumbers.add(candidate);
-            if (candidate > maxLessonNumber) maxLessonNumber = candidate;
-          }
-
-          // 重建 Lesson（因为 Lesson 为不可变）
-          normalized.add(Lesson(
-            lesson: candidate,
-            title: l.title,
-            content: l.content,
-            vocabulary: l.vocabulary,
-            sentences: l.sentences,
-            questions: l.questions,
-          ));
+          if (l.lesson <= 0) invalid.add(l.lesson);
+          if (existingLessonNumbers.contains(l.lesson)) conflicts.add(l.lesson);
         }
 
-        newLessons = normalized;
+        if (invalid.isNotEmpty) {
+          throw Exception('无效课号(必须>0): ${invalid.join(', ')}');
+        }
+        if (conflicts.isNotEmpty) {
+          throw Exception('课号冲突(已存在): ${conflicts.join(', ')}');
+        }
       } catch (_) {
-        // 正常情况下不会出错，若出错则保持原有列表，交由校验提示
+        rethrow;
       }
 
       // 验证课程数据
@@ -559,22 +553,33 @@ class _LessonEditorPageState extends State<LessonEditorPage> {
     });
 
     try {
+      // 导入前快照：仅看本地缓存，避免被远程/混合源干扰
+      final beforeList = await LessonManagerService.instance.getLocalLessons();
+      final beforeNumbers = beforeList.map((l) => l.lesson).toSet();
+
       // 使用 LessonManagerService 添加课程（会同步到本地缓存）
       final success = await LessonManagerService.instance.addLessons(newLessons);
       
       if (success) {
-        // 重新加载课程列表
-        await _loadLocalLessons();
-        
-        // 计算实际添加的课程数量
-        final existingNumbers = _localLessons.map((l) => l.lesson).toSet();
-        final addedLessons = newLessons.where((lesson) => existingNumbers.contains(lesson.lesson)).toList();
-        final duplicates = newLessons.where((lesson) => !existingNumbers.contains(lesson.lesson)).map((l) => l.lesson).toList();
+        // 只刷新本地列表，避免立刻触发远程覆盖
+        final afterList = await LessonManagerService.instance.getLocalLessons();
+        setState(() {
+          _localLessons = afterList;
+        });
+        final afterNumbers = afterList.map((l) => l.lesson).toSet();
+
+        // 实际新增的课号 = 导入后集合 - 导入前集合
+        final addedNumbers = afterNumbers.difference(beforeNumbers);
+        final addedLessons = afterList.where((l) => addedNumbers.contains(l.lesson)).toList();
+
+        // 未新增（被判定为重复或被覆盖）的课号
+        final requestedNumbers = newLessons.map((l) => l.lesson).toSet();
+        final notAddedNumbers = requestedNumbers.difference(addedNumbers);
         
         // 显示导入结果
         String message = '✅ 成功导入 ${addedLessons.length} 个课程到本地缓存';
-        if (duplicates.isNotEmpty) {
-          message += '\n⚠️ 跳过重复课程: ${duplicates.join(', ')}';
+        if (notAddedNumbers.isNotEmpty) {
+          message += '\n⚠️ 跳过重复/冲突: ${notAddedNumbers.join(', ')}';
         }
         message += '\n💡 提示：使用同步按钮可将更改上传到数据库';
 
