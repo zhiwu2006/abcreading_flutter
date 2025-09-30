@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../models/lesson.dart';
 import '../../data/default_lessons.dart';
-import 'search_results_page.dart';
+import '../pages/search_results_page.dart';
 
 /// 全局搜索弹窗组件
 class GlobalSearchDialog extends StatefulWidget {
@@ -58,10 +58,11 @@ class _GlobalSearchDialogState extends State<GlobalSearchDialog> {
 
       // 搜索重点句子
       for (final sentence in lesson.sentences) {
-        if (_containsWord(sentence, query)) {
+        final sentenceText = sentence.text;
+        if (_containsWord(sentenceText, query)) {
           searchResults.add(SearchResult(
             lesson: lesson,
-            text: sentence,
+            text: sentenceText,
             type: SearchResultType.sentence,
             word: query,
           ));
@@ -83,20 +84,24 @@ class _GlobalSearchDialogState extends State<GlobalSearchDialog> {
 
       // 搜索问题内容
       for (final question in lesson.questions) {
-        if (_containsWord(question.question, query)) {
+        final questionText = question.question;
+        if (_containsWord(questionText, query)) {
           searchResults.add(SearchResult(
             lesson: lesson,
-            text: question.question,
+            text: questionText,
             type: SearchResultType.question,
             word: query,
           ));
         }
         // 搜索选项
-        for (final option in question.options) {
-          if (_containsWord(option, query)) {
+        final optionsMap = question.options.optionsMap;
+        for (final entry in optionsMap.entries) {
+          final optionKey = entry.key;
+          final optionText = entry.value;
+          if (_containsWord(optionText, query)) {
             searchResults.add(SearchResult(
               lesson: lesson,
-              text: '${question.question} - $option',
+              text: '$questionText - $optionKey. $optionText',
               type: SearchResultType.question,
               word: query,
             ));

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../services/tts_service.dart';
 import '../widgets/global_search_dialog.dart';
 import '../../models/lesson.dart';
 import '../../data/default_lessons.dart';
@@ -272,35 +273,54 @@ class SearchResultsPage extends StatelessWidget {
 
   /// 构建单个搜索结果项
   Widget _buildResultItem(BuildContext context, SearchResult result) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        border: Border(
-          top: BorderSide(color: Colors.grey[200]!),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // 结果类型标签
-          Row(
-            children: [
-              _buildTypeChip(result.type),
-              const Spacer(),
-              Text(
-                _getTypeDescription(result.type),
-                style: TextStyle(
-                  fontSize: 12,
-                  color: Colors.grey[500],
-                ),
-              ),
-            ],
+    final canSpeak = result.type == SearchResultType.sentence || result.type == SearchResultType.story;
+    return InkWell(
+      onTap: canSpeak
+          ? () {
+              final id = 'search_${result.lesson.lesson}_${result.text.hashCode}';
+              TTSService().speakSentenceSlow(result.text, id: id);
+            }
+          : null,
+      borderRadius: BorderRadius.circular(0),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          border: Border(
+            top: BorderSide(color: Colors.grey[200]!),
           ),
-          const SizedBox(height: 8),
-          
-          // 高亮显示搜索内容
-          _buildHighlightedText(result.text, result.word),
-        ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // 结果类型标签 + 播放按钮
+            Row(
+              children: [
+                _buildTypeChip(result.type),
+                const Spacer(),
+                if (canSpeak)
+                  IconButton(
+                    tooltip: '朗读',
+                    icon: const Icon(Icons.volume_up),
+                    onPressed: () {
+                      final id = 'search_${result.lesson.lesson}_${result.text.hashCode}';
+                      TTSService().speakSentenceSlow(result.text, id: id);
+                    },
+                  ),
+                Text(
+                  _getTypeDescription(result.type),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Colors.grey[500],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            
+            // 高亮显示搜索内容
+            _buildHighlightedText(result.text, result.word),
+          ],
+        ),
       ),
     );
   }

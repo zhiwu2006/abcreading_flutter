@@ -435,6 +435,55 @@ class _LessonEditorPageState extends State<LessonEditorPage> {
         throw Exception('没有找到有效的课程数据');
       }
 
+      // 规范化课号：当课号<=0 或与现有课号冲突时，自动分配新课号
+      try {
+        final existingLessonNumbers = <int>{};
+        for (final l in defaultLessons) {
+          existingLessonNumbers.add(l.lesson);
+        }
+
+        // 计算当前最大课号
+        int maxLessonNumber = 0;
+        for (final num in existingLessonNumbers) {
+          if (num > maxLessonNumber) maxLessonNumber = num;
+        }
+
+        // 构造规范化后的列表
+        final normalized = <Lesson>[];
+        for (final l in newLessons) {
+          int candidate = l.lesson;
+          bool needAssign = candidate <= 0 || existingLessonNumbers.contains(candidate);
+          if (needAssign) {
+            // 找到下一个未占用的课号
+            int next = maxLessonNumber + 1;
+            while (existingLessonNumbers.contains(next)) {
+              next++;
+            }
+            candidate = next;
+            existingLessonNumbers.add(candidate);
+            maxLessonNumber = candidate;
+          } else {
+            // 不冲突则直接占用
+            existingLessonNumbers.add(candidate);
+            if (candidate > maxLessonNumber) maxLessonNumber = candidate;
+          }
+
+          // 重建 Lesson（因为 Lesson 为不可变）
+          normalized.add(Lesson(
+            lesson: candidate,
+            title: l.title,
+            content: l.content,
+            vocabulary: l.vocabulary,
+            sentences: l.sentences,
+            questions: l.questions,
+          ));
+        }
+
+        newLessons = normalized;
+      } catch (_) {
+        // 正常情况下不会出错，若出错则保持原有列表，交由校验提示
+      }
+
       // 验证课程数据
       final validationErrors = _validateLessons(newLessons);
       if (validationErrors.isNotEmpty) {
