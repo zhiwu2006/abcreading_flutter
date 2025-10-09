@@ -1,3 +1,5 @@
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+
 /// 应用核心常量定义
 class AppConstants {
   // 应用信息
@@ -5,8 +7,9 @@ class AppConstants {
   static const String appVersion = '1.0.0';
   
   // Supabase配置
-  static const String supabaseUrl = 'https://evbhjvxtclkzouylwwlq.supabase.co';
-  static const String supabaseAnonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImV2Ymhqdnh0Y2xrem91eWx3d2xxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDE1NzMyODMsImV4cCI6MjA1NzE0OTI4M30.VOAAP791nIwpM_s0Gpf-ILPHWhBHKMyywQ8nm_IM9kY';
+  // 从环境变量读取，提高安全性
+  static String get supabaseUrl => dotenv.env['SUPABASE_URL'] ?? '';
+  static String get supabaseAnonKey => dotenv.env['SUPABASE_ANON_KEY'] ?? '';
   
   // 数据库表名
   static const String lessonsTable = 'lessons';

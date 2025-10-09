@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/rendering.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:provider/provider.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'models/lesson.dart';
 import 'data/default_lessons.dart';
 import 'providers/app_provider.dart';
@@ -27,7 +28,9 @@ import 'presentation/pages/test_page.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  WidgetsFlutterBinding.ensureInitialized();
+  
+  // 加载环境变量
+  await dotenv.load(fileName: ".env");
 
   // 初始化Supabase
   try {
