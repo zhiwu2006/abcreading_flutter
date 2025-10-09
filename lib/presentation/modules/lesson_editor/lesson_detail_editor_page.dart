@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../../models/lesson.dart';
 import 'services/data_management/lesson_manager_service.dart';
 import '../../widgets/common/common_widgets.dart';
+import '../../themes/app_colors.dart';
 
 class LessonDetailEditorPage extends StatefulWidget {
   final Lesson lesson;
@@ -335,7 +336,7 @@ class _LessonDetailEditorPageState extends State<LessonDetailEditorPage> {
         }
       },
       child: Scaffold(
-        backgroundColor: const Color(0xFFF8FAFC),
+        backgroundColor: AppColors.background,
         appBar: AppBar(
           title: Row(
             children: [
@@ -366,7 +367,7 @@ class _LessonDetailEditorPageState extends State<LessonDetailEditorPage> {
               ],
             ],
           ),
-          backgroundColor: const Color(0xFF3B82F6),
+          backgroundColor: AppColors.primary,
           foregroundColor: Colors.white,
           elevation: 0,
           actions: [

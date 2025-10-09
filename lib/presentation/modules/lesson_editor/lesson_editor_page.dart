@@ -11,6 +11,7 @@ import 'services/data_management/lesson_manager_service.dart';
 import 'services/data_management/incremental_sync_service.dart';
 import 'lesson_detail_editor_page.dart';
 import '../../widgets/common/common_widgets.dart';
+import '../../themes/app_colors.dart';
 
 
 class LessonEditorPage extends StatefulWidget {
@@ -1234,7 +1235,7 @@ class _LessonEditorPageState extends State<LessonEditorPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: AppColors.background,
       appBar: AppBar(
         title: const Text(
           '课程编辑器',
@@ -1243,7 +1244,7 @@ class _LessonEditorPageState extends State<LessonEditorPage> {
             color: Colors.white,
           ),
         ),
-        backgroundColor: const Color(0xFF3B82F6),
+        backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
         elevation: 0,
         actions: [
