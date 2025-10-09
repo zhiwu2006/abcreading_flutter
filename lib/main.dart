@@ -294,23 +294,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   /// 重置学习进度
   Future<void> _resetProgress() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('重置学习进度'),
-        content: const Text('确定要重置学习进度吗？这将清除所有学习记录。'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('取消'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text('确定'),
-          ),
-        ],
-      ),
+    final confirmed = await AppDialog.showConfirm(
+      context,
+      title: '重置学习进度',
+      message: '确定要重置学习进度吗？这将清除所有学习记录。',
+      confirmText: '确定',
+      cancelText: '取消',
+      isDangerous: true, // 危险操作，按钮显示为红色
     );
 
     if (confirmed == true) {
@@ -1279,12 +1269,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   void _showInfoDialog() {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('关于应用'),
-        content: const Text(
-          '英语阅读理解学习平台\n\n'
+    AppDialog.showInfo(
+      context,
+      title: '关于应用',
+      message: '英语阅读理解学习平台\n\n'
           '这是一个专为提升英语阅读能力而设计的学习应用。\n\n'
           '功能特色：\n'
           '• 丰富的阅读材料\n'
@@ -1295,14 +1283,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           '• 语音朗读功能\n'
           '• 学习进度跟踪\n\n'
           '适合各个水平的英语学习者使用。',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('确定'),
-          ),
-        ],
-      ),
+      buttonText: '确定',
     );
   }
 
