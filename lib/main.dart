@@ -10,11 +10,13 @@ import 'providers/app_provider.dart';
 import 'services/tts_service.dart';
 import 'presentation/modules/lesson_editor/lesson_editor_module.dart';
 import 'services/enhanced_dictionary_service.dart';
+import 'services/gemini_service.dart';
+import 'presentation/widgets/gemini_word_dialog.dart';
+import 'presentation/widgets/gemini_settings_widget.dart';
+import 'presentation/widgets/word_definition_tabbed_dialog.dart';
 import 'core/config/supabase_config.dart';
 import 'presentation/pages/supabase_config_page.dart';
 import 'presentation/pages/lesson_source_page.dart';
-import 'presentation/pages/enhanced_lesson_list_page.dart';
-import 'presentation/pages/auto_refresh_lesson_list_page.dart';
 import 'utils/cache_debug_tool.dart';
 import 'utils/provider_refresh_tool.dart';
 import 'presentation/pages/test_page.dart';
@@ -538,6 +540,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     });
                   },
                 ),
+                const SizedBox(height: 16),
+                // Gemini AI 设置
+                const GeminiSettingsWidget(),
                 const SizedBox(height: 16),
                 _buildProgressInfo(),
                 const SizedBox(height: 16),
@@ -3044,7 +3049,8 @@ class _LessonContentState extends State<LessonContent>
           await _showDictionaryMeaning(context, dictionaryEntry, originalWord);
         } else {
           //print('❌ No dictionary entry found for: $cleanWord');
-          // 不再显示在线查词选项，直接返回
+          // 显示 Gemini AI 查询选项
+          await _showGeminiQueryOption(context, cleanWord, originalWord);
         }
       } catch (e) {
         //print('❌ Dictionary lookup error: $e');
@@ -3055,20 +3061,32 @@ class _LessonContentState extends State<LessonContent>
 
   
 
-  /// 🔍 DICTIONARY: 显示离线字典释义弹窗
+  /// 🔍 DICTIONARY: 显示离线字典释义弹窗（带 Gemini 选项卡）
   ///
   /// 功能：显示从 ECDICT 离线字典查询到的单词释义
   /// 包含音标、中文释义、朗读功能等完整信息
+  /// 支持切换到 Gemini AI 查询
   ///
   /// 搜索关键词: DICTIONARY, 离线字典, _showDictionaryMeaning
   Future<void> _showDictionaryMeaning(
       BuildContext context, DictionaryResult entry, String originalWord) async {
-    //print('🎨 Showing dictionary meaning dialog:');
-    //print('  Word: ${entry.word}');
-    //print('  Primary meaning: ${entry.primaryMeaning}');
-    //print('  Meanings length: ${entry.meanings.length}');
-    //print('  Meanings: ${entry.meanings}');
+    _isShowingWordDialog = true;
+    await showDialog(
+      context: context,
+      builder: (BuildContext context) {
+        return WordDefinitionTabbedDialog(
+          word: entry.word,
+          dictionaryResult: entry,
+          ttsService: widget.ttsService,
+        );
+      },
+    );
+    _isShowingWordDialog = false;
+  }
 
+  /// 旧的单独字典对话框（保留作为备用）
+  Future<void> _showDictionaryMeaningOld(
+      BuildContext context, DictionaryResult entry, String originalWord) async {
     _isShowingWordDialog = true;
     await showDialog(
       context: context,
@@ -3357,6 +3375,205 @@ class _LessonContentState extends State<LessonContent>
       },
     );
     _isShowingWordDialog = false;
+  }
+
+  /// 🤖 GEMINI: 显示 Gemini AI 查询选项
+  ///
+  /// 功能：当没有找到课程词汇和离线字典时，提供 Gemini AI 查询选项
+  ///
+  /// 搜索关键词: GEMINI, AI查询, _showGeminiQueryOption
+  Future<void> _showGeminiQueryOption(
+      BuildContext context, String cleanWord, String originalWord) async {
+    if (_isShowingWordDialog) return;
+    
+    _isShowingWordDialog = true;
+    await showDialog(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          title: Row(
+            children: [
+              Icon(Icons.psychology, color: Colors.blue[600], size: 20),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '未找到释义',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.blue[800],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '单词 "$originalWord" 在课程词汇和离线字典中都没有找到释义。',
+                style: const TextStyle(fontSize: 14),
+              ),
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.blue[50],
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Colors.blue[200]!),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(Icons.psychology, color: Colors.blue[700], size: 16),
+                        const SizedBox(width: 8),
+                        Text(
+                          '使用 Gemini AI 查询',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: Colors.blue[700],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      '通过 Google AI Studio 的 Gemini API 获取详细的单词释义，包括发音、定义、例句和词源信息。',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.blue[700],
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('取消'),
+            ),
+            ElevatedButton.icon(
+              onPressed: () async {
+                Navigator.of(context).pop();
+                await _queryGeminiWord(context, cleanWord, originalWord);
+              },
+              icon: const Icon(Icons.psychology, size: 16),
+              label: const Text('AI 查询'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.blue,
+                foregroundColor: Colors.white,
+              ),
+            ),
+          ],
+        );
+      },
+    );
+    _isShowingWordDialog = false;
+  }
+
+  /// 🤖 GEMINI: 查询 Gemini AI 单词释义
+  ///
+  /// 功能：调用 Gemini API 查询单词释义并显示结果
+  ///
+  /// 搜索关键词: GEMINI, AI查询, _queryGeminiWord
+  Future<void> _queryGeminiWord(
+      BuildContext context, String cleanWord, String originalWord) async {
+    if (_isShowingWordDialog) return;
+    
+    final geminiService = GeminiService();
+    
+    // 检查是否已配置 API Key
+    final hasApiKey = await geminiService.hasApiKey();
+    if (!hasApiKey) {
+      _showSnackBar('请先在设置中配置 Gemini API Key', isError: true);
+      return;
+    }
+
+    _isShowingWordDialog = true;
+    
+    // 显示加载对话框
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const CircularProgressIndicator(),
+              const SizedBox(height: 16),
+              Text(
+                '正在查询 "$originalWord"...',
+                style: const TextStyle(fontSize: 16),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                '通过 Gemini AI 获取详细释义',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Colors.grey[600],
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+        );
+      },
+    );
+
+    try {
+      // 调用 Gemini API
+      final definition = await geminiService.queryWord(cleanWord);
+      
+      // 关闭加载对话框
+      Navigator.of(context).pop();
+      
+      // 显示结果
+      await showDialog(
+        context: context,
+        builder: (BuildContext context) {
+          return GeminiWordDialog(
+            definition: definition,
+            ttsService: widget.ttsService,
+          );
+        },
+      );
+      
+    } catch (e) {
+      // 关闭加载对话框
+      Navigator.of(context).pop();
+      
+      // 显示错误信息
+      _showSnackBar('查询失败: $e', isError: true);
+    }
+    
+    _isShowingWordDialog = false;
+  }
+
+  /// 显示提示消息
+  void _showSnackBar(String message, {bool isError = false}) {
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: isError ? Colors.red : Colors.green,
+          duration: const Duration(seconds: 3),
+        ),
+      );
+    }
   }
 
   /// 打开在线词典

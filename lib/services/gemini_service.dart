@@ -1,0 +1,216 @@
+import 'dart:convert';
+import 'dart:io';
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+import '../models/gemini_word_definition.dart';
+
+/// Gemini API 服务类
+/// 负责与 Google AI Studio 的 Gemini API 进行交互
+/// API 文档: https://ai.google.dev/gemini-api/docs
+class GeminiService {
+  static const String _baseUrl = 'https://generativelanguage.googleapis.com/v1beta/models';
+  static const String _apiKeyKey = 'gemini_api_key';
+  static const String _modelKey = 'gemini_model';
+  static const String _defaultModel = 'gemini-2.5-flash';
+  static const int _maxRetries = 3;
+  static const Duration _timeout = Duration(seconds: 30);
+  
+  /// 可用的模型列表
+  static const List<String> availableModels = [
+    'gemini-2.5-flash',
+    'gemini-2.5-flash-lite',
+    'gemini-2.0-flash',
+    'gemini-1.5-flash',
+    'gemini-1.5-pro',
+  ];
+  
+  /// 获取存储的 API Key
+  Future<String?> _getApiKey() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_apiKeyKey);
+  }
+
+  /// 设置 API Key
+  Future<void> setApiKey(String apiKey) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_apiKeyKey, apiKey);
+  }
+
+  /// 获取选择的模型
+  Future<String> getModel() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_modelKey) ?? _defaultModel;
+  }
+
+  /// 设置模型
+  Future<void> setModel(String model) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_modelKey, model);
+  }
+
+  /// 检查是否已配置 API Key
+  Future<bool> hasApiKey() async {
+    final apiKey = await _getApiKey();
+    return apiKey != null && apiKey.isNotEmpty;
+  }
+  
+  /// 获取模型显示名称
+  static String getModelDisplayName(String model) {
+    switch (model) {
+      case 'gemini-2.5-flash':
+        return 'Gemini 2.5 Flash (推荐)';
+      case 'gemini-2.5-flash-lite':
+        return 'Gemini 2.5 Flash Lite (快速)';
+      case 'gemini-2.0-flash':
+        return 'Gemini 2.0 Flash';
+      case 'gemini-1.5-flash':
+        return 'Gemini 1.5 Flash';
+      case 'gemini-1.5-pro':
+        return 'Gemini 1.5 Pro (高级)';
+      default:
+        return model;
+    }
+  }
+
+  /// 查询单词定义
+  Future<GeminiWordDefinition> queryWord(String word, {int retryCount = 0}) async {
+    final apiKey = await _getApiKey();
+    if (apiKey == null || apiKey.isEmpty) {
+      throw Exception('Gemini API Key 未配置，请在设置中配置 API Key');
+    }
+
+    // 获取当前选择的模型
+    final model = await getModel();
+
+    final url = Uri.parse(
+      '$_baseUrl/$model:generateContent?key=$apiKey'
+    );
+
+    final prompt = _buildPrompt(word);
+
+    try {
+      final response = await http.post(
+        url,
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'contents': [
+            {
+              'parts': [
+                {'text': prompt}
+              ]
+            }
+          ],
+          'generationConfig': {
+            'temperature': 0.4,
+            'topK': 32,
+            'topP': 1,
+            'maxOutputTokens': 2048,
+          },
+          'safetySettings': [
+            {
+              'category': 'HARM_CATEGORY_HARASSMENT',
+              'threshold': 'BLOCK_NONE'
+            },
+            {
+              'category': 'HARM_CATEGORY_HATE_SPEECH',
+              'threshold': 'BLOCK_NONE'
+            },
+            {
+              'category': 'HARM_CATEGORY_SEXUALLY_EXPLICIT',
+              'threshold': 'BLOCK_NONE'
+            },
+            {
+              'category': 'HARM_CATEGORY_DANGEROUS_CONTENT',
+              'threshold': 'BLOCK_NONE'
+            }
+          ]
+        }),
+      ).timeout(_timeout);
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        
+        // 检查响应是否包含内容
+        if (data['candidates'] == null || data['candidates'].isEmpty) {
+          throw Exception('API 未返回有效内容');
+        }
+        
+        final text = data['candidates'][0]['content']['parts'][0]['text'];
+        
+        // 清理响应（移除可能的 markdown 代码块标记）
+        String cleanedResponse = text.trim();
+        cleanedResponse = cleanedResponse.replaceAll('```json', '');
+        cleanedResponse = cleanedResponse.replaceAll('```', '');
+        cleanedResponse = cleanedResponse.trim();
+        
+        // 解析 JSON
+        final jsonData = jsonDecode(cleanedResponse);
+        return GeminiWordDefinition.fromJson(jsonData);
+        
+      } else if (response.statusCode == 429 && retryCount < _maxRetries) {
+        // 速率限制，等待后重试
+        await Future.delayed(Duration(seconds: 2 * (retryCount + 1)));
+        return queryWord(word, retryCount: retryCount + 1);
+      } else {
+        final errorData = jsonDecode(response.body);
+        throw Exception('API 错误: ${response.statusCode} - ${errorData['error']['message'] ?? response.body}');
+      }
+    } on SocketException {
+      if (retryCount < _maxRetries) {
+        await Future.delayed(Duration(seconds: 2 * (retryCount + 1)));
+        return queryWord(word, retryCount: retryCount + 1);
+      }
+      throw Exception('网络错误：请检查网络连接');
+    } on http.ClientException {
+      if (retryCount < _maxRetries) {
+        return queryWord(word, retryCount: retryCount + 1);
+      }
+      throw Exception('请求超时：请重试');
+    } catch (e) {
+      if (retryCount < _maxRetries && e is! FormatException) {
+        await Future.delayed(Duration(seconds: 2 * (retryCount + 1)));
+        return queryWord(word, retryCount: retryCount + 1);
+      }
+      rethrow;
+    }
+  }
+
+  /// 构建查询提示词
+  String _buildPrompt(String word) {
+    return '''
+请为英文单词 "$word" 提供详细的解释，请严格按照以下 JSON 格式返回，不要包含任何其他文本或格式：
+
+{
+  "word": "$word",
+  "pronunciation": "使用 IPA 音标标注发音",
+  "definitions": [
+    {
+      "partOfSpeech": "词性（如 noun/verb/adjective/adverb 等）",
+      "meaning": "清晰的英文释义",
+      "chineseTranslation": "准确的中文翻译"
+    }
+  ],
+  "examples": [
+    "实用的例句 1",
+    "实用的例句 2",
+    "实用的例句 3"
+  ],
+  "etymology": "简短的词源和历史（1-2句话）"
+}
+
+要求：
+1. 使用准确的 IPA 音标符号
+2. 如果单词有多个含义，请包含所有主要定义
+3. 提供 2-3 个实用、自然的例句
+4. 包含简洁的词源信息
+5. 确保所有中文翻译准确自然
+6. 只返回 JSON 对象，不要包含任何其他文本或格式
+''';
+  }
+
+  /// 清除 API Key
+  Future<void> clearApiKey() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_apiKeyKey);
+  }
+}
