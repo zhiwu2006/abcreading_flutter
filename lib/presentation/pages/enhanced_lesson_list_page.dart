@@ -167,7 +167,7 @@ class _EnhancedLessonListPageState extends State<EnhancedLessonListPage>
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
-            onPressed: _isLoading ? null : _refreshData,
+            onPressed: isLoading ? null : _refreshData, // 使用 Mixin 属性
             tooltip: '刷新数据',
           ),
           IconButton(
