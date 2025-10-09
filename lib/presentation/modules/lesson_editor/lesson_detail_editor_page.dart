@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../models/lesson.dart';
 import 'services/data_management/lesson_manager_service.dart';
+import '../../../widgets/common/common_widgets.dart';
 
 class LessonDetailEditorPage extends StatefulWidget {
   final Lesson lesson;
@@ -131,12 +132,10 @@ class _LessonDetailEditorPageState extends State<LessonDetailEditorPage> {
     final validationResult = _validateLessonData();
     if (!validationResult.isValid) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('❌ 验证失败: ${validationResult.errorMessage}'),
-            backgroundColor: Colors.red,
-            duration: const Duration(seconds: 3),
-          ),
+        AppSnackBar.showError(
+          context,
+          '❌ 验证失败: ${validationResult.errorMessage}',
+          duration: const Duration(seconds: 3),
         );
       }
       return;
@@ -207,12 +206,10 @@ class _LessonDetailEditorPageState extends State<LessonDetailEditorPage> {
       } catch (e) {
         // 远程失败不阻塞本地保存，仅提示
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('⚠️ 本地已保存，但远程同步失败: $e'),
-              backgroundColor: Colors.orange,
-              duration: const Duration(seconds: 3),
-            ),
+          AppSnackBar.showWarning(
+            context,
+            '⚠️ 本地已保存，但远程同步失败: $e',
+            duration: const Duration(seconds: 3),
           );
         }
       }
@@ -222,22 +219,18 @@ class _LessonDetailEditorPageState extends State<LessonDetailEditorPage> {
       });
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('✅ 课程已保存并已同步到数据库'),
-            backgroundColor: Colors.green,
-            duration: Duration(seconds: 3),
-          ),
+        AppSnackBar.showSuccess(
+          context,
+          '✅ 课程已保存并已同步到数据库',
+          duration: const Duration(seconds: 3),
         );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('❌ 保存失败: $e'),
-            backgroundColor: Colors.red,
-            duration: const Duration(seconds: 3),
-          ),
+        AppSnackBar.showError(
+          context,
+          '❌ 保存失败: $e',
+          duration: const Duration(seconds: 3),
         );
       }
     } finally {
