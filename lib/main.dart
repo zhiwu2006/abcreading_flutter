@@ -333,7 +333,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         body: Container(
           decoration: const BoxDecoration(
             gradient: LinearGradient(
-              colors: [Color(0xFFF8FAFC), Color(0xFFE0E7FF)],
+              colors: AppColors.gradientSecondary,
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
             ),
@@ -409,7 +409,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         child: Container(
           decoration: const BoxDecoration(
             gradient: LinearGradient(
-              colors: [Color(0xFFF8FAFC), Color(0xFFE0E7FF)],
+              colors: AppColors.gradientSecondary,
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
             ),
@@ -456,7 +456,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           DrawerHeader(
             decoration: const BoxDecoration(
               gradient: LinearGradient(
-                colors: [Color(0xFF3B82F6), Color(0xFF1D4ED8)],
+                colors: AppColors.gradientPrimary,
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
@@ -2274,7 +2274,7 @@ class _LessonContentState extends State<LessonContent>
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFFF0FDF4), Color(0xFFEBF8FF)],
+          colors: AppColors.gradientSuccess,
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -2436,7 +2436,7 @@ class _LessonContentState extends State<LessonContent>
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFFFAF5FF), Color(0xFFFDF2F8)],
+          colors: AppColors.gradientLesson,
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
