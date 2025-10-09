@@ -6,10 +6,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
 import 'dart:io';
 import '../../../../models/lesson.dart';
-import '../../../../data/default_lessons.dart';
 import 'services/data_management/lesson_manager_service.dart';
 import 'services/data_management/incremental_sync_service.dart';
 import 'lesson_detail_editor_page.dart';
+import '../../widgets/common/common_widgets.dart';
+import '../../themes/app_colors.dart';
+import '../../../../core/utils/form_validators.dart';
 
 
 class LessonEditorPage extends StatefulWidget {
@@ -66,7 +68,7 @@ class _LessonEditorPageState extends State<LessonEditorPage> {
     );
   }
 
-  /// 验证课程数据
+  /// 验证课程数据（使用 FormValidators 工具）
   List<String> _validateLessons(List<Lesson> lessons) {
     final errors = <String>[];
     
@@ -74,43 +76,85 @@ class _LessonEditorPageState extends State<LessonEditorPage> {
       final lesson = lessons[i];
       final prefix = '第${i + 1}个课程';
       
-      if (lesson.lesson <= 0) {
-        errors.add('$prefix: 课程编号必须大于0');
+      // 验证课程编号
+      final lessonNumberResult = FormValidators.validatePositiveInteger(
+        lesson.lesson.toString(),
+        fieldName: '$prefix的课程编号',
+      );
+      if (!lessonNumberResult.isValid) {
+        errors.add(lessonNumberResult.errorMessage);
       }
       
-      if (lesson.title.trim().isEmpty) {
-        errors.add('$prefix: 课程标题不能为空');
+      // 验证标题
+      final titleResult = FormValidators.validateNotEmpty(
+        lesson.title,
+        fieldName: '$prefix的课程标题',
+      );
+      if (!titleResult.isValid) {
+        errors.add(titleResult.errorMessage);
       }
       
-      if (lesson.content.trim().isEmpty) {
-        errors.add('$prefix: 课程内容不能为空');
+      // 验证内容
+      final contentResult = FormValidators.validateNotEmpty(
+        lesson.content,
+        fieldName: '$prefix的课程内容',
+      );
+      if (!contentResult.isValid) {
+        errors.add(contentResult.errorMessage);
       }
       
       // 验证词汇
       for (int j = 0; j < lesson.vocabulary.length; j++) {
         final vocab = lesson.vocabulary[j];
-        if (vocab.word.trim().isEmpty) {
-          errors.add('$prefix: 第${j + 1}个词汇的单词不能为空');
+        
+        final wordResult = FormValidators.validateVocabularyWord(
+          vocab.word,
+          index: j + 1,
+        );
+        if (!wordResult.isValid) {
+          errors.add('$prefix: ${wordResult.errorMessage}');
         }
-        if (vocab.meaning.trim().isEmpty) {
-          errors.add('$prefix: 第${j + 1}个词汇的含义不能为空');
+        
+        final meaningResult = FormValidators.validateVocabularyMeaning(
+          vocab.meaning,
+          index: j + 1,
+        );
+        if (!meaningResult.isValid) {
+          errors.add('$prefix: ${meaningResult.errorMessage}');
         }
       }
       
       // 验证问题
       for (int j = 0; j < lesson.questions.length; j++) {
         final question = lesson.questions[j];
-        if (question.question.trim().isEmpty) {
-          errors.add('$prefix: 第${j + 1}个问题的问题内容不能为空');
+        
+        final questionResult = FormValidators.validateQuestionText(
+          question.question,
+          index: j + 1,
+        );
+        if (!questionResult.isValid) {
+          errors.add('$prefix: ${questionResult.errorMessage}');
         }
-        if (question.options.a.trim().isEmpty || 
-            question.options.b.trim().isEmpty ||
-            question.options.c.trim().isEmpty ||
-            question.options.d.trim().isEmpty) {
-          errors.add('$prefix: 第${j + 1}个问题的所有选项都不能为空');
+        
+        final optionsResult = FormValidators.validateQuestionOptions(
+          {
+            'A': question.options.a,
+            'B': question.options.b,
+            'C': question.options.c,
+            'D': question.options.d,
+          },
+          index: j + 1,
+        );
+        if (!optionsResult.isValid) {
+          errors.add('$prefix: ${optionsResult.errorMessage}');
         }
-        if (!['A', 'B', 'C', 'D'].contains(question.answer)) {
-          errors.add('$prefix: 第${j + 1}个问题的正确答案必须是A、B、C或D');
+        
+        final answerResult = FormValidators.validateQuestionAnswer(
+          question.answer,
+          index: j + 1,
+        );
+        if (!answerResult.isValid) {
+          errors.add('$prefix: ${answerResult.errorMessage}');
         }
       }
     }
@@ -171,35 +215,6 @@ class _LessonEditorPageState extends State<LessonEditorPage> {
   }
 
   /// 重新加载课程（不清除缓存）
-  Future<void> _reloadLessonsWithoutClearingCache() async {
-    setState(() {
-      _isLoading = true;
-    });
-
-    try {
-      // 强制刷新缓存，确保获取最新数据
-      await LessonManagerService.instance.forceReloadLocalCache();
-      
-      // 直接获取本地课程，确保获取最新数据
-      final lessons = await LessonManagerService.instance.getLocalLessons();
-      
-      setState(() {
-        _localLessons = lessons;
-        _isLoading = false;
-        _errorMessage = null; // 清除错误信息
-      });
-      
-      _sortLessons();
-      
-      print('🔄 课程列表已更新，当前课程数量: ${_localLessons.length}');
-    } catch (e) {
-      print('❌ 重新加载课程失败: $e');
-      setState(() {
-        _errorMessage = '重新加载课程失败: $e';
-        _isLoading = false;
-      });
-    }
-  }
 
   /// 强制重新加载课程列表（用于删除后立即更新）
   Future<void> _forceReloadAfterDelete() async {
@@ -249,12 +264,10 @@ class _LessonEditorPageState extends State<LessonEditorPage> {
     try {
       // 显示清除缓存提示
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('🗑️ 正在清除缓存并重新加载...'),
-            backgroundColor: Colors.orange,
-            duration: Duration(seconds: 2),
-          ),
+        AppSnackBar.showWarning(
+          context,
+          '🗑️ 正在清除缓存并重新加载...',
+          duration: const Duration(seconds: 2),
         );
       }
 
@@ -265,22 +278,18 @@ class _LessonEditorPageState extends State<LessonEditorPage> {
       await _loadLocalLessons();
       
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('✅ 缓存已清除，重新加载了 ${_localLessons.length} 个课程'),
-            backgroundColor: Colors.green,
-            duration: const Duration(seconds: 3),
-          ),
+        AppSnackBar.showSuccess(
+          context,
+          '✅ 缓存已清除，重新加载了 ${_localLessons.length} 个课程',
+          duration: const Duration(seconds: 3),
         );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('❌ 清除缓存失败: $e'),
-            backgroundColor: Colors.red,
-            duration: const Duration(seconds: 3),
-          ),
+        AppSnackBar.showError(
+          context,
+          '❌ 清除缓存失败: $e',
+          duration: const Duration(seconds: 3),
         );
       }
     } finally {
@@ -523,6 +532,11 @@ class _LessonEditorPageState extends State<LessonEditorPage> {
           height: 300,
           child: ListView.builder(
             itemCount: lessons.length,
+            // 性能优化
+            itemExtent: 60,
+            cacheExtent: 300,
+            addAutomaticKeepAlives: false,
+            physics: const BouncingScrollPhysics(),
             itemBuilder: (context, index) {
               final lesson = lessons[index];
               return ListTile(
@@ -999,31 +1013,6 @@ class _LessonEditorPageState extends State<LessonEditorPage> {
   }
 
   /// 删除课程后自动同步到数据库（使用增量同步）
-  Future<void> _syncToDatabaseAfterDelete() async {
-    try {
-      print('🔄 删除课程后增量同步到数据库...');
-      
-      // 使用智能增量同步，只同步变化的数据
-      final incrementalSync = IncrementalSyncService.instance;
-      final syncResult = await incrementalSync.smartIncrementalSync();
-      
-      if (syncResult['success']) {
-        final changes = syncResult['changes'];
-        final deletedCount = changes['deleted_lessons']?.length ?? 0;
-        final addedCount = changes['added_lessons']?.length ?? 0;
-        final updatedCount = changes['updated_lessons']?.length ?? 0;
-        
-        print('✅ 增量同步完成:');
-        print('  - 删除: $deletedCount 个课程');
-        print('  - 新增: $addedCount 个课程');
-        print('  - 更新: $updatedCount 个课程');
-      } else {
-        print('❌ 增量同步失败: ${syncResult['message']}');
-      }
-    } catch (e) {
-      print('❌ 增量同步异常: $e');
-    }
-  }
 
   /// 数据库去重操作
   Future<void> _deduplicateDatabase() async {
@@ -1129,35 +1118,6 @@ class _LessonEditorPageState extends State<LessonEditorPage> {
     }
   }
 
-  Future<void> _showSyncDialog() async {
-    final action = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('数据库同步'),
-        content: const Text('请选择同步方向：'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, 'from_db'),
-            child: const Text('从数据库同步到本地'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(context, 'to_db'),
-            child: const Text('上传本地到数据库'),
-          ),
-        ],
-      ),
-    );
-
-    if (action == 'to_db') {
-      await _syncToDatabase();
-    } else if (action == 'from_db') {
-      await _syncFromDatabase();
-    }
-  }
 
   Future<void> _navigateToLessonDetail(Lesson lesson) async {
     final result = await Navigator.push(
@@ -1234,7 +1194,7 @@ class _LessonEditorPageState extends State<LessonEditorPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: AppColors.background,
       appBar: AppBar(
         title: const Text(
           '课程编辑器',
@@ -1243,7 +1203,7 @@ class _LessonEditorPageState extends State<LessonEditorPage> {
             color: Colors.white,
           ),
         ),
-        backgroundColor: const Color(0xFF3B82F6),
+        backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
         elevation: 0,
         actions: [
@@ -1440,6 +1400,11 @@ class _LessonEditorPageState extends State<LessonEditorPage> {
                             )
                           : ListView.builder(
                               itemCount: _localLessons.length,
+                              // 性能优化
+                              itemExtent: 80,
+                              cacheExtent: 1000,
+                              addAutomaticKeepAlives: false,
+                              physics: const BouncingScrollPhysics(),
                               itemBuilder: (context, index) {
                                 final lesson = _localLessons[index];
                                 final isSelected = _selectedLessonIds.contains(lesson.lesson);

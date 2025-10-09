@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/rendering.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:provider/provider.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'models/lesson.dart';
 import 'data/default_lessons.dart';
 import 'providers/app_provider.dart';
@@ -18,8 +19,10 @@ import 'core/config/supabase_config.dart';
 import 'presentation/pages/supabase_config_page.dart';
 import 'presentation/pages/lesson_source_page.dart';
 import 'utils/cache_debug_tool.dart';
-import 'utils/provider_refresh_tool.dart';
 import 'presentation/pages/test_page.dart';
+import 'presentation/themes/app_theme.dart';
+import 'presentation/themes/app_colors.dart';
+import 'presentation/widgets/common/common_widgets.dart';
 
 // ============================================================================
 // 🚀 应用程序入口和初始化
@@ -27,16 +30,14 @@ import 'presentation/pages/test_page.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  WidgetsFlutterBinding.ensureInitialized();
+  
+  // 加载环境变量
+  await dotenv.load(fileName: ".env");
 
   // 初始化Supabase
   try {
     final url = await SupabaseConfig.getUrl();
     final anonKey = await SupabaseConfig.getAnonKey();
-
-    //print('🔄 正在初始化Supabase...');
-    //print('URL: $url');
-    //print('Key: ${anonKey.substring(0, 20)}...');
 
     // 检查配置是否有效
     final isConfigValid = await SupabaseConfig.isConfigValid();
@@ -47,17 +48,9 @@ void main() async {
       );
 
       // 测试连接
-      final connectionTest = await SupabaseService.instance.testConnection();
-      if (connectionTest) {
-        //print('✅ Supabase初始化并连接成功');
-      } else {
-        //print('⚠️ Supabase初始化成功但连接测试失败');
-      }
-    } else {
-      //print('⚠️ Supabase配置无效，将使用本地存储模式');
+      await SupabaseService.instance.testConnection();
     }
   } catch (e) {
-    //print('❌ Supabase初始化失败: $e');
     // 继续运行应用，使用本地存储
   }
 
@@ -69,8 +62,7 @@ void main() async {
   await EnhancedDictionaryService.initialize();
 
   // 初始化自动同步服务
-  final autoSyncService = AutoSyncService.instance;
-  //print('🚀 自动同步服务已启动');
+  AutoSyncService.instance;
 
   runApp(const EnglishLearningApp());
 }
@@ -90,15 +82,9 @@ class EnglishLearningApp extends StatelessWidget {
       ],
       child: MaterialApp(
         title: '英语阅读理解学习平台',
-        theme: ThemeData(
-          primarySwatch: Colors.blue,
-          fontFamily: 'TimesNewRoman',
-          useMaterial3: true,
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: const Color(0xFF3B82F6),
-            brightness: Brightness.light,
-          ),
-        ),
+        theme: AppTheme.lightTheme,
+        darkTheme: AppTheme.darkTheme,
+        themeMode: ThemeMode.light, // 可以后续添加主题切换功能
         home: const HomePage(),
         debugShowCheckedModeBanner: false,
       ),
@@ -171,7 +157,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   bool _showChrome = true; // 控制"第几课"标题栏与Tab栏显示
   // 课程列表滚动控制（用于数字导航）
   final ScrollController _lessonListScrollController = ScrollController();
-  static const double _lessonTileEstimatedHeight = 72.0;
   String? _filterDigit; // 课程编号首位数字过滤
 
   @override
@@ -208,12 +193,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           currentLessonIndex = progress.currentLessonIndex;
         });
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('📖 恢复学习进度: 第${progress.currentLessonNumber}课'),
-              backgroundColor: Colors.green,
-              duration: const Duration(seconds: 2),
-            ),
+          AppSnackBar.showSuccess(
+            context,
+            '📖 恢复学习进度: 第${progress.currentLessonNumber}课',
+            duration: const Duration(seconds: 2),
           );
         }
       }
@@ -256,18 +239,15 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   /// 刷新课程数据（用于页面重新显示时）
   Future<void> _refreshLessonsFromManager() async {
     try {
-      //print('🔄 主界面检测到页面重新显示，正在刷新课程数据...');
       
       // 强制刷新课程管理器缓存
       await LessonManagerService.instance.forceReloadLocalCache();
       
       // 强制使用本地课程数据（确保获取最新数据）
       final lessons = await LessonManagerService.instance.getLocalLessons();
-      //print('📊 从本地缓存获取到 ${lessons.length} 个课程');
       
       if (lessons.isNotEmpty) {
         final prevIndex = currentLessonIndex;
-        final oldCount = defaultLessons.length;
         
         // 覆盖默认课程列表为最新数据
         defaultLessons
@@ -281,30 +261,23 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               : prevIndex;
         });
         
-        //print('✅ 主界面课程数据已刷新，从 $oldCount 个更新为 ${defaultLessons.length} 个课程');
         
         // 显示刷新成功的提示
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('🔄 课程数据已刷新，共 ${defaultLessons.length} 个课程'),
-              backgroundColor: Colors.blue,
-              duration: const Duration(seconds: 2),
-            ),
+          AppSnackBar.showInfo(
+            context,
+            '🔄 课程数据已刷新，共 ${defaultLessons.length} 个课程',
+            duration: const Duration(seconds: 2),
           );
         }
       } else {
-        //print('⚠️ 没有获取到课程数据');
       }
     } catch (e) {
       debugPrint('刷新课程列表失败: $e');
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('❌ 刷新课程数据失败: $e'),
-            backgroundColor: Colors.red,
-            duration: const Duration(seconds: 3),
-          ),
+        AppSnackBar.showError(
+          context,
+          '❌ 刷新课程数据失败: $e',
         );
       }
     }
@@ -319,23 +292,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   /// 重置学习进度
   Future<void> _resetProgress() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('重置学习进度'),
-        content: const Text('确定要重置学习进度吗？这将清除所有学习记录。'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('取消'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text('确定'),
-          ),
-        ],
-      ),
+    final confirmed = await AppDialog.showConfirm(
+      context,
+      title: '重置学习进度',
+      message: '确定要重置学习进度吗？这将清除所有学习记录。',
+      confirmText: '确定',
+      cancelText: '取消',
+      isDangerous: true, // 危险操作，按钮显示为红色
     );
 
     if (confirmed == true) {
@@ -345,20 +308,16 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           currentLessonIndex = 0;
         });
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('✅ 学习进度已重置'),
-              backgroundColor: Colors.green,
-            ),
+          AppSnackBar.showSuccess(
+            context,
+            '✅ 学习进度已重置',
           );
         }
       } else {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('❌ 重置失败，请重试'),
-              backgroundColor: Colors.red,
-            ),
+          AppSnackBar.showError(
+            context,
+            '❌ 重置失败，请重试',
           );
         }
       }
@@ -372,7 +331,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         body: Container(
           decoration: const BoxDecoration(
             gradient: LinearGradient(
-              colors: [Color(0xFFF8FAFC), Color(0xFFE0E7FF)],
+              colors: AppColors.gradientSecondary,
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
             ),
@@ -399,7 +358,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
     return Scaffold(
       key: _scaffoldKey,
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: AppTheme.backgroundColor,
       appBar: AppBar(
         title: const Text(
           '英语阅读理解学习平台',
@@ -408,7 +367,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             color: Colors.white,
           ),
         ),
-        backgroundColor: const Color(0xFF3B82F6),
+        backgroundColor: AppTheme.primaryColor,
         foregroundColor: Colors.white,
         elevation: 0,
         leading: IconButton(
@@ -448,7 +407,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         child: Container(
           decoration: const BoxDecoration(
             gradient: LinearGradient(
-              colors: [Color(0xFFF8FAFC), Color(0xFFE0E7FF)],
+              colors: AppColors.gradientSecondary,
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
             ),
@@ -495,7 +454,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           DrawerHeader(
             decoration: const BoxDecoration(
               gradient: LinearGradient(
-                colors: [Color(0xFF3B82F6), Color(0xFF1D4ED8)],
+                colors: AppColors.gradientPrimary,
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
@@ -559,235 +518,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     );
   }
 
-  Widget _buildEnhancedLessonListSection() {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16),
-      decoration: BoxDecoration(
-        color: Colors.teal[50],
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: Colors.teal[100],
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Icon(
-                    Icons.auto_awesome,
-                    color: Colors.teal[600],
-                    size: 16,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                const Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '智能课程列表',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.black87,
-                      ),
-                    ),
-                    Text(
-                      '自动同步Supabase数据',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.black54,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          // 已精简：功能内联到课程列表刷新
-        ],
-      ),
-    );
-  }
-
-  Widget _buildAutoRefreshLessonListSection() {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16),
-      decoration: BoxDecoration(
-        color: Colors.orange[50],
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: Colors.orange[100],
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Icon(
-                    Icons.auto_fix_high,
-                    color: Colors.orange[600],
-                    size: 16,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                const Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '自动刷新课程列表',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.black87,
-                      ),
-                    ),
-                    Text(
-                      '解决同步后显示问题',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.black54,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          // 已精简：仅保留正式用户项
-        ],
-      ),
-    );
-  }
-
-  Widget _buildCacheDebugSection() {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16),
-      decoration: BoxDecoration(
-        color: Colors.red[50],
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: Colors.red[100],
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Icon(
-                    Icons.bug_report,
-                    color: Colors.red[600],
-                    size: 16,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                const Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '缓存调试工具',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.black87,
-                      ),
-                    ),
-                    Text(
-                      '检查和修复缓存问题',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.black54,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const Divider(height: 1),
-          ListTile(
-            leading: Icon(
-              Icons.info_outline,
-              color: Colors.red[600],
-            ),
-            title: const Text('检查缓存状态'),
-            subtitle: const Text('查看当前缓存数据状态'),
-            onTap: () async {
-              Navigator.pop(context); // 关闭drawer
-              await CacheDebugTool.printDebugInfo();
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('调试信息已输出到控制台'),
-                  duration: Duration(seconds: 2),
-                ),
-              );
-            },
-          ),
-          ListTile(
-            leading: Icon(
-              Icons.refresh,
-              color: Colors.red[600],
-            ),
-            title: const Text('强制重新加载缓存'),
-            subtitle: const Text('重新从存储加载缓存数据'),
-            onTap: () async {
-              Navigator.pop(context); // 关闭drawer
-
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('正在重新加载缓存...'),
-                  duration: Duration(seconds: 1),
-                ),
-              );
-
-              final result = await CacheDebugTool.forceReloadCache();
-
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(result['success']
-                      ? '缓存重新加载成功，共 ${result['lessons_count']} 个课程'
-                      : '缓存重新加载失败: ${result['error']}'),
-                  backgroundColor:
-                      result['success'] ? Colors.green : Colors.red,
-                  duration: const Duration(seconds: 3),
-                ),
-              );
-            },
-          ),
-          ListTile(
-            leading: Icon(
-              Icons.sync_alt,
-              color: Colors.red[600],
-            ),
-            title: const Text('刷新界面Provider'),
-            subtitle: const Text('强制刷新课程列表和进度显示'),
-            onTap: () async {
-              Navigator.pop(context); // 关闭drawer
-              ProviderRefreshTool.showProviderStatusDialog(context);
-            },
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildLessonSourceSection() {
     final lessonManager = LessonManagerService.instance;
     final currentSource = lessonManager.currentSource;
@@ -800,12 +530,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       case LessonSource.local:
         sourceText = '本地数据';
         sourceIcon = Icons.phone_android;
-        sourceColor = Colors.green;
+        sourceColor = AppColors.success;
         break;
       case LessonSource.remote:
         sourceText = '远程数据';
         sourceIcon = Icons.cloud;
-        sourceColor = Colors.blue;
+        sourceColor = AppColors.primary;
         break;
       case LessonSource.mixed:
         sourceText = '智能混合';
@@ -951,7 +681,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   ? Icons.cloud_done
                   : Icons.cloud_off,
               color: SupabaseService.instance.isInitialized
-                  ? Colors.green
+                  ? AppColors.success
                   : Colors.grey,
             ),
             title: const Text('Supabase配置'),
@@ -959,7 +689,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               SupabaseService.instance.isInitialized ? '已连接云端数据库' : '点击配置云端同步',
               style: TextStyle(
                 color: SupabaseService.instance.isInitialized
-                    ? Colors.green[600]
+                    ? AppColors.success
                     : Colors.grey[600],
                 fontSize: 12,
               ),
@@ -987,9 +717,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16),
       decoration: BoxDecoration(
-        color: Colors.blue[50],
+        color: AppColors.infoBackground,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.blue[200]!),
+        border: Border.all(color: AppColors.info),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -1001,12 +731,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: Colors.blue[100],
+                    color: AppColors.infoBackground,
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Icon(
                     Icons.trending_up,
-                    color: Colors.blue[600],
+                    color: AppColors.primary,
                     size: 16,
                   ),
                 ),
@@ -1038,7 +768,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               '📖 当前课程: 第${defaultLessons[currentLessonIndex].lesson}课',
               style: const TextStyle(
                 fontSize: 14,
-                color: Colors.blue,
+                color: AppColors.primary,
                 fontWeight: FontWeight.w500,
               ),
             ),
@@ -1047,15 +777,15 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               '📚 总进度: ${currentLessonIndex + 1}/${defaultLessons.length}',
               style: const TextStyle(
                 fontSize: 14,
-                color: Colors.blue,
+                color: AppColors.primary,
                 fontWeight: FontWeight.w500,
               ),
             ),
             const SizedBox(height: 8),
             LinearProgressIndicator(
               value: (currentLessonIndex + 1) / defaultLessons.length,
-              backgroundColor: Colors.blue[100],
-              valueColor: AlwaysStoppedAnimation<Color>(Colors.blue[600]!),
+              backgroundColor: AppColors.infoBackground,
+              valueColor: AlwaysStoppedAnimation<Color>(AppColors.primary),
             ),
           ],
         ),
@@ -1085,12 +815,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   child: Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: Colors.green[100],
+                      color: AppColors.successBackground,
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Icon(
                       Icons.list,
-                      color: Colors.green[600],
+                      color: AppColors.success,
                       size: 16,
                     ),
                   ),
@@ -1139,6 +869,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             shrinkWrap: true,
             physics: const ClampingScrollPhysics(),
             itemCount: _getDigitFilteredLessons().length,
+            itemExtent: 76, // 固定高度，提升滚动性能
+            cacheExtent: 500, // 增加缓存范围
+            addAutomaticKeepAlives: false, // 减少内存占用
+            addRepaintBoundaries: true, // 优化重绘
             itemBuilder: (context, index) {
               final lessons = _getDigitFilteredLessons();
               final lesson = lessons[index];
@@ -1147,7 +881,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
               return ListTile(
                 leading: CircleAvatar(
-                  backgroundColor: isSelected ? Colors.blue : Colors.grey[300],
+                  backgroundColor: isSelected ? AppColors.primary : Colors.grey[300],
                   child: Text(
                     '${lesson.lesson}',
                     style: TextStyle(
@@ -1160,7 +894,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   lesson.title,
                   style: TextStyle(
                     fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                    color: isSelected ? Colors.blue : Colors.black87,
+                    color: isSelected ? AppColors.primary : Colors.black87,
                   ),
                 ),
                 subtitle: Text(
@@ -1171,7 +905,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   ),
                 ),
                 selected: isSelected,
-                selectedTileColor: Colors.blue[50],
+                selectedTileColor: AppColors.infoBackground,
                 onTap: () {
                   setState(() {
                     currentLessonIndex = originalIndex;
@@ -1267,7 +1001,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             icon: const Icon(Icons.chevron_left),
             style: IconButton.styleFrom(
               backgroundColor:
-                  currentLessonIndex > 0 ? Colors.blue : Colors.grey[300],
+                  currentLessonIndex > 0 ? AppColors.primary : Colors.grey[300],
               foregroundColor:
                   currentLessonIndex > 0 ? Colors.white : Colors.grey[600],
             ),
@@ -1305,40 +1039,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             icon: const Icon(Icons.chevron_right),
             style: IconButton.styleFrom(
               backgroundColor: currentLessonIndex < defaultLessons.length - 1
-                  ? Colors.blue
+                  ? AppColors.primary
                   : Colors.grey[300],
               foregroundColor: currentLessonIndex < defaultLessons.length - 1
                   ? Colors.white
                   : Colors.grey[600],
             ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showInfoDialog() {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('关于应用'),
-        content: const Text(
-          '英语阅读理解学习平台\n\n'
-          '这是一个专为提升英语阅读能力而设计的学习应用。\n\n'
-          '功能特色：\n'
-          '• 丰富的阅读材料\n'
-          '• 词汇学习与高亮\n'
-          '• 重点句子解析\n'
-          '• 理解练习题\n'
-          '• 个性化阅读设置\n'
-          '• 语音朗读功能\n'
-          '• 学习进度跟踪\n\n'
-          '适合各个水平的英语学习者使用。',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('确定'),
           ),
         ],
       ),
@@ -1845,9 +1551,9 @@ class _LessonContentState extends State<LessonContent>
                       _buildCompactTab(Icons.chat_bubble, '重点句子'),
                       _buildCompactTab(Icons.quiz, '练习题'),
                     ],
-                    labelColor: Colors.blue,
+                    labelColor: AppColors.primary,
                     unselectedLabelColor: Colors.grey[600],
-                    indicatorColor: Colors.blue,
+                    indicatorColor: AppColors.primary,
                     indicatorWeight: 3,
                     labelPadding: const EdgeInsets.symmetric(horizontal: 4),
                     isScrollable: false,
@@ -1910,7 +1616,7 @@ class _LessonContentState extends State<LessonContent>
         children: [
           Row(
             children: [
-              const Icon(Icons.book, color: Colors.blue, size: 24),
+              const Icon(Icons.book, color: AppColors.primary, size: 24),
               const SizedBox(width: 8),
               const Text(
                 '故事阅读',
@@ -1927,7 +1633,7 @@ class _LessonContentState extends State<LessonContent>
                   widget.ttsService.isSpeakingId('full_story')
                       ? Icons.stop_circle
                       : Icons.play_circle,
-                  color: Colors.blue,
+                  color: AppColors.primary,
                 ),
                 tooltip: '朗读全文',
               ),
@@ -2129,7 +1835,7 @@ class _LessonContentState extends State<LessonContent>
               border: isVocabWord
                   ? Border(
                       bottom: BorderSide(
-                        color: Colors.blue[400]!,
+                        color: AppColors.infoLight,
                         width: 1,
                         style: BorderStyle.solid,
                       ),
@@ -2165,23 +1871,23 @@ class _LessonContentState extends State<LessonContent>
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.blue[50],
+        color: AppColors.infoBackground,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.blue[200]!),
+        border: Border.all(color: AppColors.info),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(Icons.lightbulb, color: Colors.blue[600], size: 16),
+              Icon(Icons.lightbulb, color: AppColors.primary, size: 16),
               const SizedBox(width: 8),
               const Text(
                 '点击词汇控制高亮显示',
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
-                  color: Colors.blue,
+                  color: AppColors.primary,
                 ),
               ),
             ],
@@ -2205,7 +1911,7 @@ class _LessonContentState extends State<LessonContent>
                     border: Border.all(
                       color: isHighlighted
                           ? Colors.yellow[600]!
-                          : Colors.blue[200]!,
+                          : AppColors.info,
                     ),
                   ),
                   child: Text(
@@ -2214,7 +1920,7 @@ class _LessonContentState extends State<LessonContent>
                       fontSize: 12,
                       fontWeight: FontWeight.w500,
                       color:
-                          isHighlighted ? Colors.yellow[800] : Colors.blue[600],
+                          isHighlighted ? Colors.yellow[800] : AppColors.primary,
                     ),
                   ),
                 ),
@@ -2267,58 +1973,73 @@ class _LessonContentState extends State<LessonContent>
 
   /// 构建词汇学习标签页
   Widget _buildVocabularyTab({ScrollController? scrollController}) {
-    return SingleChildScrollView(
-      controller: scrollController,
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Row(
+    final vocabularyList = widget.lesson.vocabulary;
+    
+    return Column(
+      children: [
+        // 固定头部
+        Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.visibility, color: Colors.green, size: 24),
-              SizedBox(width: 8),
-              Text(
-                '词汇学习',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.black87,
+              const Row(
+                children: [
+                  Icon(Icons.visibility, color: AppColors.success, size: 24),
+                  SizedBox(width: 8),
+                  Text(
+                    '词汇学习',
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.black87,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: AppColors.successBackground,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: AppColors.success),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.volume_up, color: AppColors.success, size: 16),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text(
+                        '语音朗读功能：点击 🔊 按钮可以朗读单词和释义，帮助您学习正确发音',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: AppColors.success,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.green[50],
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: Colors.green[200]!),
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.volume_up, color: Colors.green[600], size: 16),
-                const SizedBox(width: 8),
-                const Expanded(
-                  child: Text(
-                    '语音朗读功能：点击 🔊 按钮可以朗读单词和释义，帮助您学习正确发音',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Colors.green,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+        ),
+        // 优化后的列表
+        Expanded(
+          child: ListView.builder(
+            controller: scrollController,
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            itemCount: vocabularyList.length,
+            cacheExtent: 500, // 增加缓存范围
+            addAutomaticKeepAlives: false, // 减少内存占用
+            addRepaintBoundaries: true, // 优化重绘
+            physics: const BouncingScrollPhysics(), // 更流畅的滚动
+            itemBuilder: (context, index) {
+              return _buildVocabularyCard(vocabularyList[index], index);
+            },
           ),
-          const SizedBox(height: 24),
-          ...widget.lesson.vocabulary.asMap().entries.map((entry) {
-            final index = entry.key;
-            final vocab = entry.value;
-            return _buildVocabularyCard(vocab, index);
-          }).toList(),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -2332,12 +2053,12 @@ class _LessonContentState extends State<LessonContent>
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFFF0FDF4), Color(0xFFEBF8FF)],
+          colors: AppColors.gradientSuccess,
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.green[200]!, width: 2),
+        border: Border.all(color: AppColors.success, width: 2),
       ),
       child: Row(
         children: [
@@ -2372,7 +2093,7 @@ class _LessonContentState extends State<LessonContent>
                 onPressed: () => _speakVocabulary(vocab, vocabId),
                 icon: Icon(
                   isPlaying ? Icons.stop_circle : Icons.play_circle,
-                  color: isPlaying ? Colors.red : Colors.green,
+                  color: isPlaying ? AppColors.error : AppColors.success,
                   size: 32,
                 ),
                 tooltip: '朗读单词和释义',
@@ -2386,7 +2107,7 @@ class _LessonContentState extends State<LessonContent>
                       () => widget.ttsService
                           .speakWord(vocab.word, id: '$vocabId-word'),
                       '$vocabId-word',
-                      Colors.blue),
+                      AppColors.primary),
                   const SizedBox(width: 4),
                   _buildMiniSpeakButton(
                       '🔊 释义',
@@ -2405,7 +2126,7 @@ class _LessonContentState extends State<LessonContent>
 
   /// 构建小型朗读按钮
   Widget _buildMiniSpeakButton(
-      String text, VoidCallback onTap, String id, MaterialColor color) {
+      String text, VoidCallback onTap, String id, Color color) {
     final isPlaying = widget.ttsService.isSpeakingId(id);
     return InkWell(
       onTap: onTap,
@@ -2413,14 +2134,14 @@ class _LessonContentState extends State<LessonContent>
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         decoration: BoxDecoration(
-          color: isPlaying ? color[500] : color[100],
+          color: isPlaying ? color : color.withValues(alpha: 0.2),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Text(
           text,
           style: TextStyle(
             fontSize: 10,
-            color: isPlaying ? Colors.white : color[700],
+            color: isPlaying ? Colors.white : color,
           ),
         ),
       ),
@@ -2429,58 +2150,73 @@ class _LessonContentState extends State<LessonContent>
 
   /// 构建重点句子标签页
   Widget _buildSentencesTab({ScrollController? scrollController}) {
-    return SingleChildScrollView(
-      controller: scrollController,
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Row(
+    final sentencesList = widget.lesson.sentences;
+    
+    return Column(
+      children: [
+        // 固定头部
+        Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.chat_bubble, color: Colors.purple, size: 24),
-              SizedBox(width: 8),
-              Text(
-                '重点句子解析',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.black87,
+              const Row(
+                children: [
+                  Icon(Icons.chat_bubble, color: Colors.purple, size: 24),
+                  SizedBox(width: 8),
+                  Text(
+                    '重点句子解析',
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.black87,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.purple[50],
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Colors.purple[200]!),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.volume_up, color: Colors.purple[600], size: 16),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text(
+                        '句子朗读功能：点击每个句子右侧的 🔊 按钮可以朗读英文句子，帮助您练习发音和语调',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Colors.purple,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.purple[50],
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: Colors.purple[200]!),
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.volume_up, color: Colors.purple[600], size: 16),
-                const SizedBox(width: 8),
-                const Expanded(
-                  child: Text(
-                    '句子朗读功能：点击每个句子右侧的 🔊 按钮可以朗读英文句子，帮助您练习发音和语调',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Colors.purple,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+        ),
+        // 优化后的列表
+        Expanded(
+          child: ListView.builder(
+            controller: scrollController,
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            itemCount: sentencesList.length,
+            cacheExtent: 500, // 增加缓存范围
+            addAutomaticKeepAlives: false, // 减少内存占用
+            addRepaintBoundaries: true, // 优化重绘
+            physics: const BouncingScrollPhysics(), // 更流畅的滚动
+            itemBuilder: (context, index) {
+              return _buildSentenceCard(sentencesList[index], index);
+            },
           ),
-          const SizedBox(height: 24),
-          ...widget.lesson.sentences.asMap().entries.map((entry) {
-            final index = entry.key;
-            final sentence = entry.value;
-            return _buildSentenceCard(sentence, index);
-          }).toList(),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -2494,7 +2230,7 @@ class _LessonContentState extends State<LessonContent>
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFFFAF5FF), Color(0xFFFDF2F8)],
+          colors: AppColors.gradientLesson,
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -2523,7 +2259,7 @@ class _LessonContentState extends State<LessonContent>
                     widget.ttsService.speak(sentence.text, id: sentenceId),
                 icon: Icon(
                   isPlaying ? Icons.stop_circle : Icons.play_circle,
-                  color: isPlaying ? Colors.red : Colors.purple,
+                  color: isPlaying ? AppColors.error : Colors.purple,
                   size: 28,
                 ),
                 tooltip: '朗读句子',
@@ -2578,7 +2314,7 @@ class _LessonContentState extends State<LessonContent>
                   () => widget.ttsService
                       .speakSentenceFast(sentence.text, id: '$sentenceId-fast'),
                   '$sentenceId-fast',
-                  Colors.orange),
+                  AppColors.warning),
             ],
           ),
         ],
@@ -2596,7 +2332,7 @@ class _LessonContentState extends State<LessonContent>
         children: [
           Row(
             children: [
-              const Icon(Icons.quiz, color: Colors.orange, size: 24),
+              const Icon(Icons.quiz, color: AppColors.warning, size: 24),
               const SizedBox(width: 8),
               const Text(
                 '练习题',
@@ -2612,20 +2348,20 @@ class _LessonContentState extends State<LessonContent>
                   padding:
                       const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                   decoration: BoxDecoration(
-                    color: Colors.green[100],
+                    color: AppColors.successBackground,
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       const Icon(Icons.emoji_events,
-                          color: Colors.green, size: 16),
+                          color: AppColors.success, size: 16),
                       const SizedBox(width: 4),
                       Text(
                         '得分: $score/${widget.lesson.questions.length}',
                         style: const TextStyle(
                           fontWeight: FontWeight.bold,
-                          color: Colors.green,
+                          color: AppColors.success,
                         ),
                       ),
                     ],
@@ -2636,7 +2372,7 @@ class _LessonContentState extends State<LessonContent>
                   onPressed: _resetQuiz,
                   icon: const Icon(Icons.refresh),
                   style: IconButton.styleFrom(
-                    backgroundColor: Colors.blue,
+                    backgroundColor: AppColors.primary,
                     foregroundColor: Colors.white,
                   ),
                 ),
@@ -2691,7 +2427,7 @@ class _LessonContentState extends State<LessonContent>
                   widget.ttsService.isSpeakingId('question-$qIndex')
                       ? Icons.stop_circle
                       : Icons.play_circle,
-                  color: Colors.orange,
+                  color: AppColors.warning,
                 ),
                 tooltip: '朗读题目',
               ),
@@ -2717,20 +2453,20 @@ class _LessonContentState extends State<LessonContent>
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
                     color: isWrong
-                        ? Colors.red[50]
+                        ? AppColors.errorBackground
                         : shouldShowCorrect
-                            ? Colors.green[50]
+                            ? AppColors.successBackground
                             : isSelected
-                                ? Colors.blue[50]
+                                ? AppColors.infoBackground
                                 : Colors.white,
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(
                       color: isWrong
-                          ? Colors.red[400]!
+                          ? AppColors.errorLight
                           : shouldShowCorrect
-                              ? Colors.green[400]!
+                              ? AppColors.successLight
                               : isSelected
-                                  ? Colors.blue[400]!
+                                  ? AppColors.infoLight
                                   : Colors.grey[200]!,
                       width: 2,
                     ),
@@ -2743,11 +2479,11 @@ class _LessonContentState extends State<LessonContent>
                           style: TextStyle(
                             fontSize: 20,
                             color: isWrong
-                                ? Colors.red[700]
+                                ? AppColors.errorDark
                                 : shouldShowCorrect
-                                    ? Colors.green[700]
+                                    ? AppColors.successDark
                                     : isSelected
-                                        ? Colors.blue[700]
+                                        ? AppColors.primaryDark
                                         : Colors.black87,
                             fontFamily:
                                 widget.readingPreferences.fontFamilyStyle,
@@ -2757,9 +2493,9 @@ class _LessonContentState extends State<LessonContent>
                       if (showResults) ...[
                         if (isCorrect)
                           const Icon(Icons.check_circle,
-                              color: Colors.green, size: 20)
+                              color: AppColors.success, size: 20)
                         else if (isWrong)
-                          const Icon(Icons.cancel, color: Colors.red, size: 20),
+                          const Icon(Icons.cancel, color: AppColors.error, size: 20),
                       ],
                     ],
                   ),
@@ -2867,7 +2603,7 @@ class _LessonContentState extends State<LessonContent>
                 ? _submitQuiz
                 : null,
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.orange,
+              backgroundColor: AppColors.warning,
               foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
               shape: RoundedRectangleBorder(
@@ -2912,6 +2648,8 @@ class _LessonContentState extends State<LessonContent>
   /// 3. 找到则显示释义弹窗 (包含朗读功能)
   /// 4. 都没找到则显示在线查词选项对话框
   ///
+  /// 🚀 性能优化：添加即时加载指示器，避免用户感觉延迟
+  ///
   /// 搜索关键词: SEARCH, 单词释义, _showWordMeaning, 离线字典
   Future<void> _showWordMeaning(
       BuildContext context, String cleanWord, String originalWord) async {
@@ -2934,7 +2672,7 @@ class _LessonContentState extends State<LessonContent>
             ),
             title: Row(
               children: [
-                Icon(Icons.translate, color: Colors.blue[600], size: 20),
+                Icon(Icons.translate, color: AppColors.primary, size: 20),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -2942,7 +2680,7 @@ class _LessonContentState extends State<LessonContent>
                     style: TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.bold,
-                      color: Colors.blue[800],
+                      color: AppColors.primaryDark,
                     ),
                   ),
                 ),
@@ -2950,7 +2688,7 @@ class _LessonContentState extends State<LessonContent>
                   onPressed: () => widget.ttsService.speakWord(vocabulary.word),
                   icon: Icon(
                     Icons.volume_up,
-                    color: Colors.blue[600],
+                    color: AppColors.primary,
                     size: 20,
                   ),
                   tooltip: '朗读单词',
@@ -2959,6 +2697,7 @@ class _LessonContentState extends State<LessonContent>
             ),
             content: Container(
               constraints: const BoxConstraints(maxWidth: 300),
+              padding: const EdgeInsets.symmetric(vertical: 8),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -2966,20 +2705,20 @@ class _LessonContentState extends State<LessonContent>
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: Colors.blue[50],
+                      color: AppColors.infoBackground,
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.blue[200]!),
+                      border: Border.all(color: AppColors.info),
                     ),
                     child: Row(
                       children: [
                         Icon(Icons.lightbulb_outline,
-                            color: Colors.blue[600], size: 16),
+                            color: AppColors.primary, size: 16),
                         const SizedBox(width: 8),
                         const Text(
                           '中文释义',
                           style: TextStyle(
                             fontWeight: FontWeight.w600,
-                            color: Colors.blue,
+                            color: AppColors.primary,
                           ),
                         ),
                       ],
@@ -3004,7 +2743,7 @@ class _LessonContentState extends State<LessonContent>
                         icon: const Icon(Icons.play_circle, size: 18),
                         label: const Text('朗读单词'),
                         style: TextButton.styleFrom(
-                          foregroundColor: Colors.green[600],
+                          foregroundColor: AppColors.success,
                         ),
                       ),
                       TextButton.icon(
@@ -3032,29 +2771,74 @@ class _LessonContentState extends State<LessonContent>
       );
       _isShowingWordDialog = false;
     } else {
+      // 🚀 性能优化：立即显示加载指示器，避免用户感觉卡顿
+      _isShowingWordDialog = true;
+      
+      // 显示加载对话框
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (BuildContext context) {
+          return AlertDialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const CircularProgressIndicator(),
+                const SizedBox(height: 16),
+                Text(
+                  '查询中 "$originalWord"',
+                  style: const TextStyle(fontSize: 16),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  '正在查询词典...',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Colors.grey[600],
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ),
+          );
+        },
+      );
+      
       // 如果没有找到课程词汇释义，尝试查询离线字典
       try {
-        //print('🔍 Looking up word: $cleanWord');
         final dictionaryEntry =
-            await EnhancedDictionaryService.lookupWord(cleanWord);
+            await EnhancedDictionaryService.lookupWord(cleanWord).timeout(
+          const Duration(seconds: 5), // 添加超时保护
+          onTimeout: () => null,
+        );
+
+        // 关闭加载对话框
+        Navigator.of(context).pop();
 
         if (dictionaryEntry != null) {
-          //print('✅ Found dictionary entry:');
-          //print('  Word: ${dictionaryEntry.word}');
-          //print('  Primary meaning: ${dictionaryEntry.primaryMeaning}');
-          //print('  All meanings: ${dictionaryEntry.meanings}');
-          //print('  Source: ${dictionaryEntry.source}');
-
           // 显示离线字典释义
           await _showDictionaryMeaning(context, dictionaryEntry, originalWord);
         } else {
-          //print('❌ No dictionary entry found for: $cleanWord');
           // 显示 Gemini AI 查询选项
           await _showGeminiQueryOption(context, cleanWord, originalWord);
         }
       } catch (e) {
-        //print('❌ Dictionary lookup error: $e');
-        // 出错直接返回
+        // 关闭加载对话框
+        if (Navigator.canPop(context)) {
+          Navigator.of(context).pop();
+        }
+        // 出错显示提示
+        AppSnackBar.showError(
+          context,
+          '查询失败，请检查网络连接',
+          duration: const Duration(seconds: 2),
+        );
+      } finally {
+        _isShowingWordDialog = false;
       }
     }
   }
@@ -3085,297 +2869,6 @@ class _LessonContentState extends State<LessonContent>
   }
 
   /// 旧的单独字典对话框（保留作为备用）
-  Future<void> _showDictionaryMeaningOld(
-      BuildContext context, DictionaryResult entry, String originalWord) async {
-    _isShowingWordDialog = true;
-    await showDialog(
-      context: context,
-      builder: (BuildContext context) {
-        return AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          title: Row(
-            children: [
-              Icon(Icons.book, color: Colors.indigo[600], size: 20),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      entry.word,
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.indigo[800],
-                      ),
-                    ),
-                    if (entry.formattedPhonetic.isNotEmpty)
-                      Text(
-                        entry.formattedPhonetic,
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: Colors.grey[600],
-                          fontStyle: FontStyle.italic,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              IconButton(
-                onPressed: () => widget.ttsService.speakWord(entry.word),
-                icon: Icon(
-                  Icons.volume_up,
-                  color: Colors.indigo[600],
-                  size: 20,
-                ),
-                tooltip: '朗读单词',
-              ),
-            ],
-          ),
-          content: Container(
-            constraints: const BoxConstraints(
-              maxWidth: 350,
-              maxHeight: 400, // 限制最大高度
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // 释义标题
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Colors.indigo[50],
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.indigo[200]!),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(Icons.translate,
-                          color: Colors.indigo[600], size: 16),
-                      const SizedBox(width: 8),
-                      Text(
-                        entry.source == 'Free Dictionary API' ? '英文释义' : '中文释义',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w600,
-                          color: Colors.indigo,
-                        ),
-                      ),
-                      const Spacer(),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: Colors.green[100],
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          entry.source == 'Free Dictionary API'
-                              ? '在线词典'
-                              : '离线词典',
-                          style: TextStyle(
-                            fontSize: 10,
-                            color: Colors.green[700],
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 12),
-
-                // 释义内容 - 使用滚动容器（固定高度，避免布局冲突）
-                SizedBox(
-                  height: 220,
-                  child: SingleChildScrollView(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // 主要释义
-                        Text(
-                          entry.primaryMeaning.isNotEmpty
-                              ? entry.primaryMeaning
-                              : '暂无释义',
-                          style: const TextStyle(
-                            fontSize: 16,
-                            color: Colors.black87,
-                            height: 1.4,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-
-                        // 调试信息（临时）
-                        if (entry.primaryMeaning.isEmpty)
-                          Container(
-                            margin: const EdgeInsets.only(top: 8),
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                              color: Colors.red[50],
-                              borderRadius: BorderRadius.circular(4),
-                              border: Border.all(color: Colors.red[200]!),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  '调试信息:',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.red[700],
-                                  ),
-                                ),
-                                Text(
-                                  'Word: ${entry.word}',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: Colors.red[600],
-                                  ),
-                                ),
-                                Text(
-                                  'Meanings: ${entry.meanings}',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: Colors.red[600],
-                                  ),
-                                ),
-                                Text(
-                                  'Source: ${entry.source}',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: Colors.red[600],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-
-                        // 其他释义（如果有多个）
-                        if (entry.meanings.length > 1) ...[
-                          const SizedBox(height: 8),
-                          ...entry.meanings.skip(1).map((meaning) => Padding(
-                                padding: const EdgeInsets.only(top: 4),
-                                child: Text(
-                                  '• $meaning',
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    color: Colors.grey[700],
-                                    height: 1.3,
-                                  ),
-                                ),
-                              )),
-                        ],
-
-                        // 例句（如果有）
-                        if (entry.hasExamples) ...[
-                          const SizedBox(height: 12),
-                          Container(
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                              color: Colors.blue[50],
-                              borderRadius: BorderRadius.circular(6),
-                              border: Border.all(color: Colors.blue[200]!),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Icon(Icons.format_quote,
-                                        color: Colors.blue[600], size: 14),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      '例句',
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w600,
-                                        color: Colors.blue[700],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  entry.firstExample,
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    color: Colors.grey[700],
-                                    fontStyle: FontStyle.italic,
-                                    height: 1.3,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-
-                        // 词性信息（如果有）
-                        if (entry.partOfSpeech.isNotEmpty) ...[
-                          const SizedBox(height: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: Colors.orange[100],
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                            child: Text(
-                              entry.partOfSpeech,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: Colors.orange[700],
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-
-                const SizedBox(height: 16),
-
-                // 操作按钮
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: [
-                    TextButton.icon(
-                      onPressed: () => widget.ttsService.speakWord(entry.word),
-                      icon: const Icon(Icons.play_circle, size: 18),
-                      label: const Text('朗读单词'),
-                      style: TextButton.styleFrom(
-                        foregroundColor: Colors.green[600],
-                      ),
-                    ),
-                    TextButton.icon(
-                      onPressed: () =>
-                          widget.ttsService.speak(entry.primaryMeaning),
-                      icon: const Icon(Icons.record_voice_over, size: 18),
-                      label: const Text('朗读释义'),
-                      style: TextButton.styleFrom(
-                        foregroundColor: Colors.purple[600],
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('关闭'),
-            ),
-          ],
-        );
-      },
-    );
-    _isShowingWordDialog = false;
-  }
 
   /// 🤖 GEMINI: 显示 Gemini AI 查询选项
   ///
@@ -3396,7 +2889,7 @@ class _LessonContentState extends State<LessonContent>
           ),
           title: Row(
             children: [
-              Icon(Icons.psychology, color: Colors.blue[600], size: 20),
+              Icon(Icons.psychology, color: AppColors.primary, size: 20),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -3404,7 +2897,7 @@ class _LessonContentState extends State<LessonContent>
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
-                    color: Colors.blue[800],
+                    color: AppColors.primaryDark,
                   ),
                 ),
               ),
@@ -3422,22 +2915,22 @@ class _LessonContentState extends State<LessonContent>
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Colors.blue[50],
+                  color: AppColors.infoBackground,
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.blue[200]!),
+                  border: Border.all(color: AppColors.info),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
                       children: [
-                        Icon(Icons.psychology, color: Colors.blue[700], size: 16),
+                        Icon(Icons.psychology, color: AppColors.primaryDark, size: 16),
                         const SizedBox(width: 8),
                         Text(
                           '使用 Gemini AI 查询',
                           style: TextStyle(
                             fontWeight: FontWeight.bold,
-                            color: Colors.blue[700],
+                            color: AppColors.primaryDark,
                           ),
                         ),
                       ],
@@ -3447,7 +2940,7 @@ class _LessonContentState extends State<LessonContent>
                       '通过 Google AI Studio 的 Gemini API 获取详细的单词释义，包括发音、定义、例句和词源信息。',
                       style: TextStyle(
                         fontSize: 12,
-                        color: Colors.blue[700],
+                        color: AppColors.primaryDark,
                         height: 1.4,
                       ),
                     ),
@@ -3469,7 +2962,7 @@ class _LessonContentState extends State<LessonContent>
               icon: const Icon(Icons.psychology, size: 16),
               label: const Text('AI 查询'),
               style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.blue,
+                backgroundColor: AppColors.primary,
                 foregroundColor: Colors.white,
               ),
             ),
@@ -3566,13 +3059,19 @@ class _LessonContentState extends State<LessonContent>
   /// 显示提示消息
   void _showSnackBar(String message, {bool isError = false}) {
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(message),
-          backgroundColor: isError ? Colors.red : Colors.green,
+      if (isError) {
+        AppSnackBar.showError(
+          context,
+          message,
           duration: const Duration(seconds: 3),
-        ),
-      );
+        );
+      } else {
+        AppSnackBar.showSuccess(
+          context,
+          message,
+          duration: const Duration(seconds: 3),
+        );
+      }
     }
   }
 
@@ -3608,12 +3107,10 @@ class _LessonContentState extends State<LessonContent>
 
         // 显示成功提示
         if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('已打开 $dictName 查询 "$word"'),
-              backgroundColor: Colors.green,
-              duration: const Duration(seconds: 2),
-            ),
+          AppSnackBar.showSuccess(
+            context,
+            '已打开 $dictName 查询 "$word"',
+            duration: const Duration(seconds: 2),
           );
         }
       } else {
@@ -3622,10 +3119,11 @@ class _LessonContentState extends State<LessonContent>
     } catch (e) {
       // 如果打开失败，提供复制链接选项
       if (context.mounted) {
+        // 这个有 action，暂时保持原样或使用自定义 SnackBar
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('无法打开 $dictName，已复制链接到剪贴板'),
-            backgroundColor: Colors.orange,
+            content: const Text('无法打开词典，已复制链接到剪贴板'),
+            backgroundColor: AppColors.warning,
             duration: const Duration(seconds: 3),
             action: SnackBarAction(
               label: '重试',
@@ -3707,8 +3205,8 @@ class _LessonContentState extends State<LessonContent>
               color: correctCount >= widget.lesson.questions.length * 0.8
                   ? Colors.amber
                   : correctCount >= widget.lesson.questions.length * 0.6
-                      ? Colors.green
-                      : Colors.blue,
+                      ? AppColors.success
+                      : AppColors.primary,
             ),
             const SizedBox(height: 16),
             Text(

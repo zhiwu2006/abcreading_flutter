@@ -3,16 +3,20 @@ import '../../services/tts_service.dart';
 import '../widgets/global_search_dialog.dart';
 import '../../models/lesson.dart';
 import '../../data/default_lessons.dart';
+import '../widgets/common/common_widgets.dart';
+import '../themes/app_colors.dart';
 
 /// 搜索结果展示页面
 class SearchResultsPage extends StatelessWidget {
   final String query;
   final List<SearchResult> results;
+  final String? message; // 可选的提示消息
 
   const SearchResultsPage({
     super.key,
     required this.query,
     required this.results,
+    this.message,
   });
 
   @override
@@ -154,6 +158,10 @@ class SearchResultsPage extends StatelessWidget {
           child: ListView.builder(
             padding: const EdgeInsets.all(16),
             itemCount: groupedResults.length,
+            // 性能优化
+            cacheExtent: 500,
+            addAutomaticKeepAlives: false,
+            physics: const BouncingScrollPhysics(),
             itemBuilder: (context, index) {
               final lessonIndex = groupedResults.keys.elementAt(index);
               final lesson = defaultLessons[lessonIndex];
@@ -250,11 +258,10 @@ class SearchResultsPage extends StatelessWidget {
                 IconButton(
                   onPressed: () {
                     // 这里可以跳转到课程详情页面
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text('跳转到第${lesson.lesson}课'),
-                        duration: const Duration(seconds: 1),
-                      ),
+                    AppSnackBar.showInfo(
+                      context,
+                      '跳转到第${lesson.lesson}课',
+                      duration: const Duration(seconds: 1),
                     );
                   },
                   icon: const Icon(Icons.arrow_forward_ios),

@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'dart:async';
 import '../modules/lesson_editor/lesson_editor_module.dart';
 import '../../models/lesson.dart';
+import '../widgets/common/common_widgets.dart';
+import '../themes/app_colors.dart';
+import '../../core/mixins/loading_state_mixin.dart';
 
 class EnhancedLessonListPage extends StatefulWidget {
   const EnhancedLessonListPage({super.key});
@@ -10,14 +13,13 @@ class EnhancedLessonListPage extends StatefulWidget {
   State<EnhancedLessonListPage> createState() => _EnhancedLessonListPageState();
 }
 
-class _EnhancedLessonListPageState extends State<EnhancedLessonListPage> {
+class _EnhancedLessonListPageState extends State<EnhancedLessonListPage>
+    with LoadingStateMixin {
   final AutoSyncService _autoSyncService = AutoSyncService.instance;
   final LessonManagerService _lessonManager = LessonManagerService.instance;
   final SupabaseService _supabaseService = SupabaseService.instance;
 
   List<Lesson> _lessons = [];
-  bool _isLoading = true;
-  String _errorMessage = '';
   StreamSubscription<Map<String, dynamic>>? _syncSubscription;
   String _lastSyncMessage = '';
   DateTime? _lastSyncTime;
@@ -35,39 +37,27 @@ class _EnhancedLessonListPageState extends State<EnhancedLessonListPage> {
     super.dispose();
   }
 
-  /// 初始化数据
+  /// 初始化数据（使用 LoadingStateMixin）
   Future<void> _initializeData() async {
-    setState(() {
-      _isLoading = true;
-      _errorMessage = '';
-    });
+    await executeWithLoading(
+      () async {
+        print('📚 开始加载课程列表...');
 
-    try {
-      print('📚 开始加载课程列表...');
+        // 确保自动同步服务已初始化
+        if (!_autoSyncService.getStatus()['is_initialized']) {
+          await _autoSyncService.forceReinitialize();
+        }
 
-      // 确保自动同步服务已初始化
-      if (!_autoSyncService.getStatus()['is_initialized']) {
-        await _autoSyncService.forceReinitialize();
-      }
+        // 设置课程管理器为混合模式（优先远程数据）
+        _lessonManager.setSource(LessonSource.mixed);
 
-      // 设置课程管理器为混合模式（优先远程数据）
-      _lessonManager.setSource(LessonSource.mixed);
+        // 加载课程数据
+        await _loadLessons();
 
-      // 加载课程数据
-      await _loadLessons();
-
-      print('✅ 课程列表加载完成，共 ${_lessons.length} 个课程');
-
-    } catch (e) {
-      print('❌ 初始化数据失败: $e');
-      setState(() {
-        _errorMessage = '初始化失败: $e';
-      });
-    } finally {
-      setState(() {
-        _isLoading = false;
-      });
-    }
+        print('✅ 课程列表加载完成，共 ${_lessons.length} 个课程');
+      },
+      errorPrefix: '初始化失败',
+    );
   }
 
   /// 加载课程数据
@@ -76,13 +66,11 @@ class _EnhancedLessonListPageState extends State<EnhancedLessonListPage> {
       final lessons = await _lessonManager.getLessons();
       setState(() {
         _lessons = lessons;
-        _errorMessage = '';
       });
+      clearError(); // 使用 Mixin 方法
     } catch (e) {
       print('❌ 加载课程失败: $e');
-      setState(() {
-        _errorMessage = '加载课程失败: $e';
-      });
+      setError('加载课程失败: $e'); // 使用 Mixin 方法
     }
   }
 
@@ -122,57 +110,51 @@ class _EnhancedLessonListPageState extends State<EnhancedLessonListPage> {
         type == 'manual_sync_completed' ||
         (type == 'auto_sync_completed' && (status['changed_count'] ?? 0) > 0)) {
       
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(success ? '✅ $message' : '❌ $message'),
-          backgroundColor: success ? Colors.green : Colors.red,
+      if (success) {
+        AppSnackBar.showSuccess(
+          context,
+          message,
           duration: const Duration(seconds: 3),
-        ),
-      );
+        );
+      } else {
+        AppSnackBar.showError(
+          context,
+          message,
+          duration: const Duration(seconds: 3),
+        );
+      }
     }
   }
 
-  /// 手动刷新数据
+  /// 手动刷新数据（使用 LoadingStateMixin）
   Future<void> _refreshData() async {
-    setState(() {
-      _isLoading = true;
-    });
-
-    try {
-      // 触发手动同步
-      final syncResult = await _autoSyncService.manualSync();
-      
-      if (syncResult['success']) {
-        // 同步成功后重新加载课程
-        await _loadLessons();
-      } else {
-        // 同步失败，仍然尝试加载本地数据
-        await _loadLessons();
+    await executeWithLoading(
+      () async {
+        // 触发手动同步
+        final syncResult = await _autoSyncService.manualSync();
         
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('⚠️ 同步失败，显示本地数据: ${syncResult['message']}'),
-              backgroundColor: Colors.orange,
-            ),
-          );
+        if (syncResult['success']) {
+          // 同步成功后重新加载课程
+          await _loadLessons();
+        } else {
+          // 同步失败，仍然尝试加载本地数据
+          await _loadLessons();
+          
+          if (mounted) {
+            AppSnackBar.showWarning(
+              context,
+              '⚠️ 同步失败，显示本地数据: ${syncResult['message']}',
+            );
+          }
         }
-      }
-    } catch (e) {
-      print('❌ 刷新数据失败: $e');
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('❌ 刷新失败: $e'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
-    } finally {
-      setState(() {
-        _isLoading = false;
-      });
-    }
+      },
+      errorPrefix: '刷新失败',
+      onError: (error) {
+        if (mounted) {
+          AppSnackBar.showError(context, '❌ $error');
+        }
+      },
+    );
   }
 
   @override
@@ -180,12 +162,12 @@ class _EnhancedLessonListPageState extends State<EnhancedLessonListPage> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('课程列表'),
-        backgroundColor: const Color(0xFF3B82F6),
+        backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
-            onPressed: _isLoading ? null : _refreshData,
+            onPressed: isLoading ? null : _refreshData, // 使用 Mixin 属性
             tooltip: '刷新数据',
           ),
           IconButton(
@@ -276,101 +258,30 @@ class _EnhancedLessonListPageState extends State<EnhancedLessonListPage> {
     );
   }
 
-  /// 构建主要内容
+  /// 构建主要内容（使用 LoadingStateMixin）
   Widget _buildContent() {
-    if (_isLoading) {
-      return const Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            CircularProgressIndicator(),
-            SizedBox(height: 16),
-            Text('正在加载课程数据...'),
-          ],
-        ),
-      );
-    }
+    return buildContentWrapper(
+      content: _buildLessonList(),
+      hasData: _lessons.isNotEmpty,
+      loadingMessage: '正在加载课程数据...',
+      emptyMessage: '暂无课程数据\n\n请尝试手动同步',
+      errorTitle: '加载失败',
+      onRetry: _refreshData,
+    );
+  }
 
-    if (_errorMessage.isNotEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.error_outline,
-              size: 64,
-              color: Colors.red[300],
-            ),
-            const SizedBox(height: 16),
-            Text(
-              '加载失败',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: Colors.red[700],
-              ),
-            ),
-            const SizedBox(height: 8),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 32),
-              child: Text(
-                _errorMessage,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: Colors.red[600],
-                ),
-              ),
-            ),
-            const SizedBox(height: 24),
-            ElevatedButton(
-              onPressed: _refreshData,
-              child: const Text('重试'),
-            ),
-          ],
-        ),
-      );
-    }
-
-    if (_lessons.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.book_outlined,
-              size: 64,
-              color: Colors.grey[400],
-            ),
-            const SizedBox(height: 16),
-            Text(
-              '暂无课程数据',
-              style: TextStyle(
-                fontSize: 18,
-                color: Colors.grey[600],
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              '请检查网络连接或联系管理员',
-              style: TextStyle(
-                color: Colors.grey[500],
-              ),
-            ),
-            const SizedBox(height: 24),
-            ElevatedButton(
-              onPressed: _refreshData,
-              child: const Text('刷新'),
-            ),
-          ],
-        ),
-      );
-    }
-
+  /// 构建课程列表
+  Widget _buildLessonList() {
     return RefreshIndicator(
       onRefresh: _refreshData,
       child: ListView.builder(
         padding: const EdgeInsets.all(16),
         itemCount: _lessons.length,
+        // 性能优化
+        itemExtent: 120,
+        cacheExtent: 1000,
+        addAutomaticKeepAlives: false,
+        physics: const BouncingScrollPhysics(),
         itemBuilder: (context, index) {
           final lesson = _lessons[index];
           return _buildLessonCard(lesson, index);
@@ -459,11 +370,10 @@ class _EnhancedLessonListPageState extends State<EnhancedLessonListPage> {
   /// 打开课程详情
   void _openLesson(Lesson lesson) {
     // 这里可以导航到课程详情页面
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('打开课程: ${lesson.title}'),
-        duration: const Duration(seconds: 1),
-      ),
+    AppSnackBar.showInfo(
+      context,
+      '打开课程: ${lesson.title}',
+      duration: const Duration(seconds: 1),
     );
   }
 
@@ -471,28 +381,24 @@ class _EnhancedLessonListPageState extends State<EnhancedLessonListPage> {
   void _showSyncSettings() {
     final syncStatus = _autoSyncService.getStatus();
     
+    // 构建同步状态信息
+    final statusInfo = StringBuffer();
+    statusInfo.writeln('Supabase 连接: ${syncStatus['supabase_connected'] ? '已连接' : '未连接'}');
+    statusInfo.writeln('自动同步: ${syncStatus['is_auto_sync_enabled'] ? '已启用' : '已禁用'}');
+    statusInfo.writeln('同步间隔: ${syncStatus['sync_interval_minutes']} 分钟');
+    statusInfo.writeln('数据源: ${_getSourceName(syncStatus['lesson_manager_source'])}');
+    if (_lastSyncTime != null) {
+      statusInfo.writeln('最后同步: ${_formatDateTime(_lastSyncTime!)}');
+    }
+    statusInfo.write('课程数量: ${_lessons.length}');
+    
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('同步设置'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Supabase 连接: ${syncStatus['supabase_connected'] ? '已连接' : '未连接'}'),
-            const SizedBox(height: 8),
-            Text('自动同步: ${syncStatus['is_auto_sync_enabled'] ? '已启用' : '已禁用'}'),
-            const SizedBox(height: 8),
-            Text('同步间隔: ${syncStatus['sync_interval_minutes']} 分钟'),
-            const SizedBox(height: 8),
-            Text('数据源: ${_getSourceName(syncStatus['lesson_manager_source'])}'),
-            const SizedBox(height: 16),
-            if (_lastSyncTime != null) ...[
-              Text('最后同步: ${_formatDateTime(_lastSyncTime!)}'),
-              const SizedBox(height: 8),
-            ],
-            Text('课程数量: ${_lessons.length}'),
-          ],
+        content: Text(
+          statusInfo.toString(),
+          style: const TextStyle(fontSize: 14, height: 1.5),
         ),
         actions: [
           TextButton(

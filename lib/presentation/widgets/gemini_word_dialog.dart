@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../models/gemini_word_definition.dart';
 import '../../services/tts_service.dart';
+import '../themes/app_colors.dart';
 
 /// Gemini AI 单词解释弹出框
 class GeminiWordDialog extends StatelessWidget {

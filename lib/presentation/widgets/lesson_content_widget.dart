@@ -3,6 +3,7 @@ import '../../models/lesson.dart';
 import '../widgets/reading_preferences_widget.dart';
 import '../../services/tts_service.dart';
 import '../modules/lesson_editor/lesson_editor_module.dart';
+import '../themes/app_colors.dart';
 
 /// 课程内容组件
 class LessonContent extends StatefulWidget {
@@ -170,6 +171,11 @@ class _LessonContentState extends State<LessonContent>
     return ListView.builder(
       padding: const EdgeInsets.all(16),
       itemCount: widget.lesson.vocabulary.length,
+      // 性能优化
+      itemExtent: 120, // 估算词汇卡片高度
+      cacheExtent: 500,
+      addAutomaticKeepAlives: false,
+      physics: const BouncingScrollPhysics(),
       itemBuilder: (context, index) {
         final vocab = widget.lesson.vocabulary[index];
         return Card(
@@ -197,6 +203,11 @@ class _LessonContentState extends State<LessonContent>
     return ListView.builder(
       padding: const EdgeInsets.all(16),
       itemCount: widget.lesson.sentences.length,
+      // 性能优化
+      itemExtent: 150, // 估算卡片高度
+      cacheExtent: 500,
+      addAutomaticKeepAlives: false,
+      physics: const BouncingScrollPhysics(),
       itemBuilder: (context, index) {
         final sentence = widget.lesson.sentences[index];
         return Card(
@@ -246,6 +257,10 @@ class _LessonContentState extends State<LessonContent>
     return ListView.builder(
       padding: const EdgeInsets.all(16),
       itemCount: widget.lesson.questions.length,
+      // 性能优化
+      cacheExtent: 500,
+      addAutomaticKeepAlives: false,
+      physics: const BouncingScrollPhysics(),
       itemBuilder: (context, index) {
         final question = widget.lesson.questions[index];
         return Card(

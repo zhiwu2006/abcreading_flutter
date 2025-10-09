@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'enhanced_sync_service.dart';
 import 'lesson_manager_service.dart';
@@ -77,16 +76,8 @@ class AutoSyncService {
   }
 
   /// 设置连接检查定时器（已禁用自动同步）
-  void _setupConnectionCheck() {
-    // 不再设置连接检查定时器，因为已禁用自动同步
-    print('ℹ️ 连接检查定时器已禁用（仅启动时同步）');
-  }
 
   /// 检查连接并同步（已禁用）
-  Future<void> _checkConnectionAndSync() async {
-    // 已禁用自动同步，此方法不再执行任何操作
-    return;
-  }
 
   /// 执行初始同步
   Future<void> _performInitialSync() async {
@@ -164,11 +155,6 @@ class AutoSyncService {
   }
 
   /// 执行自动同步（已禁用）
-  Future<void> _performAutoSync() async {
-    // 已禁用自动同步，此方法不再执行任何操作
-    print('ℹ️ 自动同步已禁用（仅启动时同步）');
-    return;
-  }
 
   /// 手动触发同步
   Future<Map<String, dynamic>> manualSync() async {

@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 /// 学习进度实体类
 class ProgressEntity {
   final String id;

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../services/gemini_service.dart';
+import 'common/common_widgets.dart';
+import '../themes/app_colors.dart';
 
 /// Gemini API 设置组件
 class GeminiSettingsWidget extends StatefulWidget {
@@ -78,22 +80,13 @@ class _GeminiSettingsWidgetState extends State<GeminiSettingsWidget> {
 
   /// 清除 API Key
   Future<void> _clearApiKey() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('确认清除'),
-        content: const Text('确定要清除已保存的 API Key 吗？'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('取消'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('确定', style: TextStyle(color: Colors.red)),
-          ),
-        ],
-      ),
+    final confirmed = await AppDialog.showConfirm(
+      context,
+      title: '确认清除',
+      message: '确定要清除已保存的 API Key 吗？',
+      confirmText: '确定',
+      cancelText: '取消',
+      isDangerous: true,
     );
 
     if (confirmed == true) {
@@ -140,13 +133,11 @@ class _GeminiSettingsWidgetState extends State<GeminiSettingsWidget> {
   /// 显示提示消息
   void _showSnackBar(String message, {bool isError = false}) {
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(message),
-          backgroundColor: isError ? Colors.red : Colors.green,
-          duration: const Duration(seconds: 3),
-        ),
-      );
+      if (isError) {
+        AppSnackBar.showError(context, message, duration: const Duration(seconds: 3));
+      } else {
+        AppSnackBar.showSuccess(context, message, duration: const Duration(seconds: 3));
+      }
     }
   }
 

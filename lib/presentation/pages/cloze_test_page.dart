@@ -4,6 +4,8 @@ import 'dart:async';
 import 'package:flutter_tts/flutter_tts.dart';
 import '../../models/lesson.dart';
 import '../../data/default_lessons.dart';
+import '../widgets/common/common_widgets.dart';
+import '../themes/app_colors.dart';
 
 enum ClozeTestType {
   allLessons, // 所有课程
@@ -767,6 +769,11 @@ class _ClozeTestPageState extends State<ClozeTestPage> {
                             Expanded(
                               child: ListView.builder(
                                 itemCount: defaultLessons.length,
+                                // 性能优化
+                                itemExtent: 48,
+                                cacheExtent: 500,
+                                addAutomaticKeepAlives: false,
+                                physics: const BouncingScrollPhysics(),
                                 itemBuilder: (context, index) {
                                   final lesson = defaultLessons[index];
                                   final isSelected =
@@ -873,11 +880,9 @@ class _ClozeTestPageState extends State<ClozeTestPage> {
     }
 
     if (availableSentences.length < _settings.questionCount) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('可用句子数量不足，当前只有 ${availableSentences.length} 个句子'),
-          backgroundColor: Colors.orange,
-        ),
+      AppSnackBar.showWarning(
+        context,
+        '可用句子数量不足，当前只有 ${availableSentences.length} 个句子',
       );
       return;
     }

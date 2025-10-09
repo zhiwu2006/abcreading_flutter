@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'reading_preferences_widget.dart';
+import '../themes/app_colors.dart';
 
 /// 阅读设置组件 - 字体、高亮等个性化设置
 class ReadingSettings extends StatefulWidget {

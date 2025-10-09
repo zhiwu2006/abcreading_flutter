@@ -1,31 +1,32 @@
 import 'package:flutter/material.dart';
+import 'app_colors.dart';
 
 /// 应用主题配置
 class AppTheme {
-  // 主色调
-  static const Color primaryColor = Color(0xFF2563EB); // 蓝色
-  static const Color secondaryColor = Color(0xFF10B981); // 绿色
-  static const Color accentColor = Color(0xFFF59E0B); // 橙色
+  // 主色调（向后兼容）
+  static const Color primaryColor = AppColors.primary;
+  static const Color secondaryColor = AppColors.secondary;
+  static const Color accentColor = AppColors.accent;
   
-  // 背景色
-  static const Color backgroundColor = Color(0xFFF8FAFC);
-  static const Color surfaceColor = Colors.white;
-  static const Color cardColor = Colors.white;
+  // 背景色（向后兼容）
+  static const Color backgroundColor = AppColors.background;
+  static const Color surfaceColor = AppColors.surface;
+  static const Color cardColor = AppColors.card;
   
-  // 文字色
-  static const Color textPrimaryColor = Color(0xFF1F2937);
-  static const Color textSecondaryColor = Color(0xFF6B7280);
-  static const Color textDisabledColor = Color(0xFF9CA3AF);
+  // 文字色（向后兼容）
+  static const Color textPrimaryColor = AppColors.textPrimary;
+  static const Color textSecondaryColor = AppColors.textSecondary;
+  static const Color textDisabledColor = AppColors.textDisabled;
   
-  // 状态色
-  static const Color successColor = Color(0xFF10B981);
-  static const Color warningColor = Color(0xFFF59E0B);
-  static const Color errorColor = Color(0xFFEF4444);
-  static const Color infoColor = Color(0xFF3B82F6);
+  // 状态色（向后兼容）
+  static const Color successColor = AppColors.success;
+  static const Color warningColor = AppColors.warning;
+  static const Color errorColor = AppColors.error;
+  static const Color infoColor = AppColors.info;
   
-  // 边框色
-  static const Color borderColor = Color(0xFFE5E7EB);
-  static const Color dividerColor = Color(0xFFE5E7EB);
+  // 边框色（向后兼容）
+  static const Color borderColor = AppColors.border;
+  static const Color dividerColor = AppColors.divider;
   
   /// 浅色主题
   static ThemeData get lightTheme {

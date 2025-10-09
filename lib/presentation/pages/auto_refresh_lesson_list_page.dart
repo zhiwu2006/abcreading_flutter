@@ -4,6 +4,8 @@ import 'dart:async';
 import 'dart:convert';
 import '../modules/lesson_editor/lesson_editor_module.dart';
 import '../../models/lesson.dart';
+import '../widgets/common/common_widgets.dart';
+import '../themes/app_colors.dart';
 
 class AutoRefreshLessonListPage extends StatefulWidget {
   const AutoRefreshLessonListPage({super.key});
@@ -332,6 +334,11 @@ class _AutoRefreshLessonListPageState extends State<AutoRefreshLessonListPage> {
       child: ListView.builder(
         padding: const EdgeInsets.all(16),
         itemCount: _lessons.length,
+        // 性能优化
+        itemExtent: 120,
+        cacheExtent: 1000,
+        addAutomaticKeepAlives: false,
+        physics: const BouncingScrollPhysics(),
         itemBuilder: (context, index) {
           final lesson = _lessons[index];
           return _buildLessonCard(lesson, index);
@@ -419,11 +426,10 @@ class _AutoRefreshLessonListPageState extends State<AutoRefreshLessonListPage> {
 
   /// 打开课程详情
   void _openLesson(Lesson lesson) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('打开课程: ${lesson.title}'),
-        duration: const Duration(seconds: 1),
-      ),
+    AppSnackBar.showInfo(
+      context,
+      '打开课程: ${lesson.title}',
+      duration: const Duration(seconds: 1),
     );
   }
 

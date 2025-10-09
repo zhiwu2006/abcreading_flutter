@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../modules/lesson_editor/lesson_editor_module.dart';
+import '../widgets/common/common_widgets.dart';
+import '../themes/app_colors.dart';
 
 class LessonSourcePage extends StatefulWidget {
   const LessonSourcePage({super.key});
@@ -48,26 +50,20 @@ class _LessonSourcePageState extends State<LessonSourcePage> {
     try {
       final success = await _lessonManager.syncRemoteToLocal();
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(success ? '✅ 远程数据同步到本地成功' : '❌ 同步失败，请重试'),
-            backgroundColor: success ? Colors.green : Colors.red,
-          ),
-        );
+        if (success) {
+          AppSnackBar.showSuccess(context, '✅ 远程数据同步到本地成功');
+        } else {
+          AppSnackBar.showError(context, '❌ 同步失败，请重试');
+        }
       }
       if (success) {
         await _loadLessonStats();
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('❌ 同步失败: $e'),
-            backgroundColor: Colors.red,
-          ),
-        );
+        AppSnackBar.showError(context, '❌ 同步失败: $e');
       }
-    } finally {
+    } finally{
       setState(() {
         _isLoading = false;
       });
@@ -82,12 +78,11 @@ class _LessonSourcePageState extends State<LessonSourcePage> {
     try {
       final success = await _lessonManager.uploadLocalToRemote();
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(success ? '✅ 本地数据上传到远程成功' : '❌ 上传失败，请重试'),
-            backgroundColor: success ? Colors.green : Colors.red,
-          ),
-        );
+        if (success) {
+          AppSnackBar.showSuccess(context, '✅ 本地数据上传到远程成功');
+        } else {
+          AppSnackBar.showError(context, '❌ 上传失败，请重试');
+        }
       }
       if (success) {
         await _loadLessonStats();
