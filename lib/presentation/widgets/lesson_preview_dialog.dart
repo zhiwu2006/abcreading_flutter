@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../models/lesson.dart';
+import '../themes/app_colors.dart';
 
 class LessonPreviewDialog extends StatelessWidget {
   final List<Lesson> lessons;

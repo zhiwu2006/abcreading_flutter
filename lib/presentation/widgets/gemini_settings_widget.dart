@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../services/gemini_service.dart';
 import 'common/common_widgets.dart';
+import '../themes/app_colors.dart';
 
 /// Gemini API 设置组件
 class GeminiSettingsWidget extends StatefulWidget {

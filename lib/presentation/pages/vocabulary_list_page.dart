@@ -5,6 +5,7 @@ import '../../data/default_lessons.dart';
 import '../../models/lesson.dart';
 import 'unfamiliar_words_test_page.dart';
 import '../widgets/common/common_widgets.dart';
+import '../themes/app_colors.dart';
 
 class VocabularyListPage extends StatefulWidget {
   const VocabularyListPage({super.key});
@@ -355,7 +356,7 @@ class _VocabularyListPageState extends State<VocabularyListPage> {
               ),
           ],
         ),
-        backgroundColor: const Color(0xFFF59E0B),
+        backgroundColor: AppColors.warning,
         foregroundColor: Colors.white,
         elevation: 0,
         leading: IconButton(
@@ -389,7 +390,7 @@ class _VocabularyListPageState extends State<VocabularyListPage> {
       body: Container(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
-            colors: [Color(0xFFFFFBEB), Color(0xFFFFF7ED)],
+            colors: AppColors.gradientWarning,
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
           ),
@@ -728,7 +729,7 @@ class _LessonNavigatorDialogState extends State<_LessonNavigatorDialog> {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(16),
           gradient: const LinearGradient(
-            colors: [Color(0xFFFFFBEB), Color(0xFFFFF7ED)],
+            colors: AppColors.gradientWarning,
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
           ),

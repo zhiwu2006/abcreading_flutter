@@ -3,6 +3,7 @@ import 'dart:async';
 import '../modules/lesson_editor/lesson_editor_module.dart';
 import '../../models/lesson.dart';
 import '../widgets/common/common_widgets.dart';
+import '../themes/app_colors.dart';
 
 class EnhancedLessonListPage extends StatefulWidget {
   const EnhancedLessonListPage({super.key});
@@ -183,7 +184,7 @@ class _EnhancedLessonListPageState extends State<EnhancedLessonListPage> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('课程列表'),
-        backgroundColor: const Color(0xFF3B82F6),
+        backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
         actions: [
           IconButton(
@@ -489,26 +490,28 @@ class _EnhancedLessonListPageState extends State<EnhancedLessonListPage> {
     }
     statusInfo.write('课程数量: ${_lessons.length}');
     
-    AppDialog.showCustom(
-      context,
-      title: '同步设置',
-      content: Text(
-        statusInfo.toString(),
-        style: const TextStyle(fontSize: 14, height: 1.5),
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('同步设置'),
+        content: Text(
+          statusInfo.toString(),
+          style: const TextStyle(fontSize: 14, height: 1.5),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.pop(context);
+              _refreshData();
+            },
+            child: const Text('手动同步'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('关闭'),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () {
-            Navigator.pop(context);
-            _refreshData();
-          },
-          child: const Text('手动同步'),
-        ),
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('关闭'),
-        ),
-      ],
     );
   }
 

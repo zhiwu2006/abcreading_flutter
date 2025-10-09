@@ -3,6 +3,7 @@ import '../../models/lesson.dart';
 import '../widgets/reading_preferences_widget.dart';
 import '../../services/tts_service.dart';
 import '../modules/lesson_editor/lesson_editor_module.dart';
+import '../themes/app_colors.dart';
 
 /// 课程内容组件
 class LessonContent extends StatefulWidget {

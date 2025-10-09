@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../modules/lesson_editor/lesson_editor_module.dart';
 import '../widgets/common/common_widgets.dart';
+import '../themes/app_colors.dart';
 
 class SupabaseConfigPage extends StatefulWidget {
   const SupabaseConfigPage({super.key});

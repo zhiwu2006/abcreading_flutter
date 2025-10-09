@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../themes/app_colors.dart';
 
 /// 应用颜色常量
 /// 
@@ -97,8 +98,8 @@ class AppColors {
   ];
   
   static const List<Color> gradientWarning = [
-    Color(0xFFFEF3C7),
-    Color(0xFFFED7AA),
+    Color(0xFFFFFBEB),
+    Color(0xFFFFF7ED),
   ];
   
   static const List<Color> gradientError = [
@@ -110,6 +111,16 @@ class AppColors {
     Color(0xFFFAF5FF),
     Color(0xFFFDF2F8),
   ];
+  
+  static const List<Color> gradientPurple = [
+    primary,
+    Color(0xFF764ba2),
+  ]; // 紫色渐变
+  
+  static const List<Color> gradientGreen = [
+    success,
+    Color(0xFF38A169),
+  ]; // 深绿渐变
   
   // 难度颜色
   static const Color difficultyEasy = Color(0xFF10B981);

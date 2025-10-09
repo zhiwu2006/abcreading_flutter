@@ -5,6 +5,7 @@ import 'dart:convert';
 import '../modules/lesson_editor/lesson_editor_module.dart';
 import '../../models/lesson.dart';
 import '../widgets/common/common_widgets.dart';
+import '../themes/app_colors.dart';
 
 class AutoRefreshLessonListPage extends StatefulWidget {
   const AutoRefreshLessonListPage({super.key});

@@ -3,6 +3,7 @@ import '../../models/gemini_word_definition.dart';
 import '../../services/tts_service.dart';
 import '../../services/gemini_service.dart';
 import '../../services/enhanced_dictionary_service.dart';
+import '../themes/app_colors.dart';
 
 /// 带选项卡的单词释义对话框
 /// 支持在线词典和 Gemini AI 两种查询方式

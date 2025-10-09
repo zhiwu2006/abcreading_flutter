@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../models/lesson.dart';
 import '../../data/default_lessons.dart';
 import '../pages/search_results_page.dart';
+import '../themes/app_colors.dart';
 
 /// 全局搜索弹窗组件
 class GlobalSearchDialog extends StatefulWidget {

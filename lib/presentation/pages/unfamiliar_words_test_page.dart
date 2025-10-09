@@ -4,6 +4,7 @@ import 'dart:async';
 import 'dart:math';
 import '../../data/default_lessons.dart';
 import '../../models/lesson.dart';
+import '../themes/app_colors.dart';
 
 class UnfamiliarWordsTestPage extends StatefulWidget {
   final List<String> unfamiliarWords;
@@ -239,7 +240,7 @@ class _UnfamiliarWordsTestPageState extends State<UnfamiliarWordsTestPage> {
       body: Container(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
-            colors: [Color(0xFFFFFBEB), Color(0xFFFFF7ED)],
+            colors: AppColors.gradientWarning,
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
           ),
@@ -439,7 +440,7 @@ class _UnfamiliarWordsTestPageState extends State<UnfamiliarWordsTestPage> {
       body: Container(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
-            colors: [Color(0xFFFFFBEB), Color(0xFFFFF7ED)],
+            colors: AppColors.gradientWarning,
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
           ),

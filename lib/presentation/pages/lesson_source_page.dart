@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../modules/lesson_editor/lesson_editor_module.dart';
 import '../widgets/common/common_widgets.dart';
+import '../themes/app_colors.dart';
 
 class LessonSourcePage extends StatefulWidget {
   const LessonSourcePage({super.key});

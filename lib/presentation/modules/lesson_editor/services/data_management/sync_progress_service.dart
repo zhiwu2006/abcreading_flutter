@@ -2,7 +2,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
 import '../progress/progress_service.dart';
 import '../database/supabase_service.dart';
-
 class SyncProgressService extends ProgressService {
   static final SyncProgressService _instance = SyncProgressService._internal();
   factory SyncProgressService() => _instance;

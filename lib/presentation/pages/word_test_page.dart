@@ -7,6 +7,7 @@ import '../../data/default_lessons.dart';
 import '../../presentation/modules/lesson_editor/services/data_management/sync_progress_service.dart';
 import '../../presentation/modules/lesson_editor/services/data_management/lesson_manager_service.dart';
 import '../widgets/common/common_widgets.dart';
+import '../themes/app_colors.dart';
 
 enum TestType {
   wordToChinese, // 英语单词 -> 中文释义
@@ -263,7 +264,7 @@ class _WordTestPageState extends State<WordTestPage> {
             color: Colors.white,
           ),
         ),
-        backgroundColor: const Color(0xFF3B82F6),
+        backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
         elevation: 0,
         leading: IconButton(
@@ -282,7 +283,7 @@ class _WordTestPageState extends State<WordTestPage> {
       body: Container(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
-            colors: [Color(0xFFF8FAFC), Color(0xFFE0E7FF)],
+            colors: AppColors.gradientSecondary,
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
           ),
@@ -1759,8 +1760,7 @@ class _WordTestPageState extends State<WordTestPage> {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            Color(0xFF667eea),
-            Color(0xFF764ba2),
+            ...AppColors.gradientPurple
           ],
         ),
       ),
@@ -1792,12 +1792,12 @@ class _WordTestPageState extends State<WordTestPage> {
                     Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF48BB78).withOpacity(0.1),
+                        color: AppColors.success.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: const Icon(
                         Icons.touch_app,
-                        color: Color(0xFF48BB78),
+                        color: AppColors.success,
                         size: 20,
                       ),
                     ),
@@ -1807,7 +1807,7 @@ class _WordTestPageState extends State<WordTestPage> {
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w600,
-                        color: Color(0xFF2D3748),
+                        color: AppColors.textPrimary,
                       ),
                     ),
                   ],
@@ -1836,14 +1836,13 @@ class _WordTestPageState extends State<WordTestPage> {
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
               colors: [
-                Color(0xFF667eea),
-                Color(0xFF764ba2),
+                ...AppColors.gradientPurple
               ],
             ),
             borderRadius: BorderRadius.circular(16),
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFF667eea).withOpacity(0.3),
+                color: AppColors.primary.withValues(alpha: 0.3),
                 spreadRadius: 0,
                 blurRadius: 12,
                 offset: const Offset(0, 4),
@@ -1895,14 +1894,13 @@ class _WordTestPageState extends State<WordTestPage> {
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
               colors: [
-                Color(0xFF48BB78),
-                Color(0xFF38A169),
+                ...AppColors.gradientGreen
               ],
             ),
             borderRadius: BorderRadius.circular(16),
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFF48BB78).withOpacity(0.3),
+                color: AppColors.success.withValues(alpha: 0.3),
                 spreadRadius: 0,
                 blurRadius: 12,
                 offset: const Offset(0, 4),
@@ -1952,19 +1950,19 @@ class _WordTestPageState extends State<WordTestPage> {
   Widget _buildMatchItem(QuickMatchItem item) {
     Color backgroundColor = Colors.white;
     Color borderColor = Colors.white.withOpacity(0.3);
-    Color textColor = const Color(0xFF2D3748);
+    Color textColor = AppColors.textPrimary;
     double elevation = 2;
     double scale = 1.0;
 
     if (item.isSelected) {
-      backgroundColor = const Color(0xFFFFD93D);
-      borderColor = const Color(0xFFFFD93D);
-      textColor = const Color(0xFF2D3748);
+      backgroundColor = AppColors.warning;
+      borderColor = AppColors.warning;
+      textColor = AppColors.textPrimary;
       elevation = 8;
       scale = 1.05;
     } else if (item.isMatched) {
-      backgroundColor = const Color(0xFF48BB78);
-      borderColor = const Color(0xFF48BB78);
+      backgroundColor = AppColors.success;
+      borderColor = AppColors.success;
       textColor = Colors.white;
       elevation = 4;
     }
@@ -2005,7 +2003,7 @@ class _WordTestPageState extends State<WordTestPage> {
                 if (item.isSelected) ...[
                   const Icon(
                     Icons.touch_app,
-                    color: Color(0xFF2D3748),
+                    color: AppColors.textPrimary,
                     size: 16,
                   ),
                   const SizedBox(width: 6),

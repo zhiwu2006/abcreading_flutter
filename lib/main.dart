@@ -580,7 +580,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16),
       decoration: BoxDecoration(
-        color: Colors.orange[50],
+        color: AppColors.warningBackground,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
@@ -593,12 +593,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: Colors.orange[100],
+                    color: AppColors.warningBackground,
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Icon(
                     Icons.auto_fix_high,
-                    color: Colors.orange[600],
+                    color: AppColors.warning,
                     size: 16,
                   ),
                 ),
@@ -636,7 +636,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16),
       decoration: BoxDecoration(
-        color: Colors.red[50],
+        color: AppColors.errorBackground,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
@@ -649,12 +649,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: Colors.red[100],
+                    color: AppColors.errorBackground,
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Icon(
                     Icons.bug_report,
-                    color: Colors.red[600],
+                    color: AppColors.error,
                     size: 16,
                   ),
                 ),
@@ -686,7 +686,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           ListTile(
             leading: Icon(
               Icons.info_outline,
-              color: Colors.red[600],
+              color: AppColors.error,
             ),
             title: const Text('检查缓存状态'),
             subtitle: const Text('查看当前缓存数据状态'),
@@ -703,7 +703,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           ListTile(
             leading: Icon(
               Icons.refresh,
-              color: Colors.red[600],
+              color: AppColors.error,
             ),
             title: const Text('强制重新加载缓存'),
             subtitle: const Text('重新从存储加载缓存数据'),
@@ -751,12 +751,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       case LessonSource.local:
         sourceText = '本地数据';
         sourceIcon = Icons.phone_android;
-        sourceColor = Colors.green;
+        sourceColor = AppColors.success;
         break;
       case LessonSource.remote:
         sourceText = '远程数据';
         sourceIcon = Icons.cloud;
-        sourceColor = Colors.blue;
+        sourceColor = AppColors.primary;
         break;
       case LessonSource.mixed:
         sourceText = '智能混合';
@@ -902,7 +902,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   ? Icons.cloud_done
                   : Icons.cloud_off,
               color: SupabaseService.instance.isInitialized
-                  ? Colors.green
+                  ? AppColors.success
                   : Colors.grey,
             ),
             title: const Text('Supabase配置'),
@@ -910,7 +910,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               SupabaseService.instance.isInitialized ? '已连接云端数据库' : '点击配置云端同步',
               style: TextStyle(
                 color: SupabaseService.instance.isInitialized
-                    ? Colors.green[600]
+                    ? AppColors.success
                     : Colors.grey[600],
                 fontSize: 12,
               ),
@@ -938,9 +938,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16),
       decoration: BoxDecoration(
-        color: Colors.blue[50],
+        color: AppColors.infoBackground,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.blue[200]!),
+        border: Border.all(color: AppColors.info),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -952,12 +952,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: Colors.blue[100],
+                    color: AppColors.infoBackground,
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Icon(
                     Icons.trending_up,
-                    color: Colors.blue[600],
+                    color: AppColors.primary,
                     size: 16,
                   ),
                 ),
@@ -989,7 +989,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               '📖 当前课程: 第${defaultLessons[currentLessonIndex].lesson}课',
               style: const TextStyle(
                 fontSize: 14,
-                color: Colors.blue,
+                color: AppColors.primary,
                 fontWeight: FontWeight.w500,
               ),
             ),
@@ -998,15 +998,15 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               '📚 总进度: ${currentLessonIndex + 1}/${defaultLessons.length}',
               style: const TextStyle(
                 fontSize: 14,
-                color: Colors.blue,
+                color: AppColors.primary,
                 fontWeight: FontWeight.w500,
               ),
             ),
             const SizedBox(height: 8),
             LinearProgressIndicator(
               value: (currentLessonIndex + 1) / defaultLessons.length,
-              backgroundColor: Colors.blue[100],
-              valueColor: AlwaysStoppedAnimation<Color>(Colors.blue[600]!),
+              backgroundColor: AppColors.infoBackground,
+              valueColor: AlwaysStoppedAnimation<Color>(AppColors.primary!),
             ),
           ],
         ),
@@ -1036,12 +1036,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   child: Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: Colors.green[100],
+                      color: AppColors.successBackground,
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Icon(
                       Icons.list,
-                      color: Colors.green[600],
+                      color: AppColors.success,
                       size: 16,
                     ),
                   ),
@@ -1098,7 +1098,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
               return ListTile(
                 leading: CircleAvatar(
-                  backgroundColor: isSelected ? Colors.blue : Colors.grey[300],
+                  backgroundColor: isSelected ? AppColors.primary : Colors.grey[300],
                   child: Text(
                     '${lesson.lesson}',
                     style: TextStyle(
@@ -1111,7 +1111,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   lesson.title,
                   style: TextStyle(
                     fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                    color: isSelected ? Colors.blue : Colors.black87,
+                    color: isSelected ? AppColors.primary : Colors.black87,
                   ),
                 ),
                 subtitle: Text(
@@ -1122,7 +1122,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   ),
                 ),
                 selected: isSelected,
-                selectedTileColor: Colors.blue[50],
+                selectedTileColor: AppColors.infoBackground,
                 onTap: () {
                   setState(() {
                     currentLessonIndex = originalIndex;
@@ -1218,7 +1218,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             icon: const Icon(Icons.chevron_left),
             style: IconButton.styleFrom(
               backgroundColor:
-                  currentLessonIndex > 0 ? Colors.blue : Colors.grey[300],
+                  currentLessonIndex > 0 ? AppColors.primary : Colors.grey[300],
               foregroundColor:
                   currentLessonIndex > 0 ? Colors.white : Colors.grey[600],
             ),
@@ -1256,7 +1256,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             icon: const Icon(Icons.chevron_right),
             style: IconButton.styleFrom(
               backgroundColor: currentLessonIndex < defaultLessons.length - 1
-                  ? Colors.blue
+                  ? AppColors.primary
                   : Colors.grey[300],
               foregroundColor: currentLessonIndex < defaultLessons.length - 1
                   ? Colors.white
@@ -1787,9 +1787,9 @@ class _LessonContentState extends State<LessonContent>
                       _buildCompactTab(Icons.chat_bubble, '重点句子'),
                       _buildCompactTab(Icons.quiz, '练习题'),
                     ],
-                    labelColor: Colors.blue,
+                    labelColor: AppColors.primary,
                     unselectedLabelColor: Colors.grey[600],
-                    indicatorColor: Colors.blue,
+                    indicatorColor: AppColors.primary,
                     indicatorWeight: 3,
                     labelPadding: const EdgeInsets.symmetric(horizontal: 4),
                     isScrollable: false,
@@ -1852,7 +1852,7 @@ class _LessonContentState extends State<LessonContent>
         children: [
           Row(
             children: [
-              const Icon(Icons.book, color: Colors.blue, size: 24),
+              const Icon(Icons.book, color: AppColors.primary, size: 24),
               const SizedBox(width: 8),
               const Text(
                 '故事阅读',
@@ -1869,7 +1869,7 @@ class _LessonContentState extends State<LessonContent>
                   widget.ttsService.isSpeakingId('full_story')
                       ? Icons.stop_circle
                       : Icons.play_circle,
-                  color: Colors.blue,
+                  color: AppColors.primary,
                 ),
                 tooltip: '朗读全文',
               ),
@@ -2071,7 +2071,7 @@ class _LessonContentState extends State<LessonContent>
               border: isVocabWord
                   ? Border(
                       bottom: BorderSide(
-                        color: Colors.blue[400]!,
+                        color: AppColors.infoLight,
                         width: 1,
                         style: BorderStyle.solid,
                       ),
@@ -2107,23 +2107,23 @@ class _LessonContentState extends State<LessonContent>
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.blue[50],
+        color: AppColors.infoBackground,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.blue[200]!),
+        border: Border.all(color: AppColors.info),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(Icons.lightbulb, color: Colors.blue[600], size: 16),
+              Icon(Icons.lightbulb, color: AppColors.primary, size: 16),
               const SizedBox(width: 8),
               const Text(
                 '点击词汇控制高亮显示',
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
-                  color: Colors.blue,
+                  color: AppColors.primary,
                 ),
               ),
             ],
@@ -2147,7 +2147,7 @@ class _LessonContentState extends State<LessonContent>
                     border: Border.all(
                       color: isHighlighted
                           ? Colors.yellow[600]!
-                          : Colors.blue[200]!,
+                          : AppColors.info,
                     ),
                   ),
                   child: Text(
@@ -2156,7 +2156,7 @@ class _LessonContentState extends State<LessonContent>
                       fontSize: 12,
                       fontWeight: FontWeight.w500,
                       color:
-                          isHighlighted ? Colors.yellow[800] : Colors.blue[600],
+                          isHighlighted ? Colors.yellow[800] : AppColors.primary,
                     ),
                   ),
                 ),
@@ -2217,7 +2217,7 @@ class _LessonContentState extends State<LessonContent>
         children: [
           const Row(
             children: [
-              Icon(Icons.visibility, color: Colors.green, size: 24),
+              Icon(Icons.visibility, color: AppColors.success, size: 24),
               SizedBox(width: 8),
               Text(
                 '词汇学习',
@@ -2233,20 +2233,20 @@ class _LessonContentState extends State<LessonContent>
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: Colors.green[50],
+              color: AppColors.successBackground,
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: Colors.green[200]!),
+              border: Border.all(color: AppColors.success),
             ),
             child: Row(
               children: [
-                Icon(Icons.volume_up, color: Colors.green[600], size: 16),
+                Icon(Icons.volume_up, color: AppColors.success, size: 16),
                 const SizedBox(width: 8),
                 const Expanded(
                   child: Text(
                     '语音朗读功能：点击 🔊 按钮可以朗读单词和释义，帮助您学习正确发音',
                     style: TextStyle(
                       fontSize: 12,
-                      color: Colors.green,
+                      color: AppColors.success,
                     ),
                   ),
                 ),
@@ -2279,7 +2279,7 @@ class _LessonContentState extends State<LessonContent>
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.green[200]!, width: 2),
+        border: Border.all(color: AppColors.success, width: 2),
       ),
       child: Row(
         children: [
@@ -2314,7 +2314,7 @@ class _LessonContentState extends State<LessonContent>
                 onPressed: () => _speakVocabulary(vocab, vocabId),
                 icon: Icon(
                   isPlaying ? Icons.stop_circle : Icons.play_circle,
-                  color: isPlaying ? Colors.red : Colors.green,
+                  color: isPlaying ? AppColors.error : AppColors.success,
                   size: 32,
                 ),
                 tooltip: '朗读单词和释义',
@@ -2328,7 +2328,7 @@ class _LessonContentState extends State<LessonContent>
                       () => widget.ttsService
                           .speakWord(vocab.word, id: '$vocabId-word'),
                       '$vocabId-word',
-                      Colors.blue),
+                      AppColors.primary),
                   const SizedBox(width: 4),
                   _buildMiniSpeakButton(
                       '🔊 释义',
@@ -2347,7 +2347,7 @@ class _LessonContentState extends State<LessonContent>
 
   /// 构建小型朗读按钮
   Widget _buildMiniSpeakButton(
-      String text, VoidCallback onTap, String id, MaterialColor color) {
+      String text, VoidCallback onTap, String id, Color color) {
     final isPlaying = widget.ttsService.isSpeakingId(id);
     return InkWell(
       onTap: onTap,
@@ -2355,14 +2355,14 @@ class _LessonContentState extends State<LessonContent>
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         decoration: BoxDecoration(
-          color: isPlaying ? color[500] : color[100],
+          color: isPlaying ? color : color.withValues(alpha: 0.2),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Text(
           text,
           style: TextStyle(
             fontSize: 10,
-            color: isPlaying ? Colors.white : color[700],
+            color: isPlaying ? Colors.white : color,
           ),
         ),
       ),
@@ -2465,7 +2465,7 @@ class _LessonContentState extends State<LessonContent>
                     widget.ttsService.speak(sentence.text, id: sentenceId),
                 icon: Icon(
                   isPlaying ? Icons.stop_circle : Icons.play_circle,
-                  color: isPlaying ? Colors.red : Colors.purple,
+                  color: isPlaying ? AppColors.error : Colors.purple,
                   size: 28,
                 ),
                 tooltip: '朗读句子',
@@ -2520,7 +2520,7 @@ class _LessonContentState extends State<LessonContent>
                   () => widget.ttsService
                       .speakSentenceFast(sentence.text, id: '$sentenceId-fast'),
                   '$sentenceId-fast',
-                  Colors.orange),
+                  AppColors.warning),
             ],
           ),
         ],
@@ -2538,7 +2538,7 @@ class _LessonContentState extends State<LessonContent>
         children: [
           Row(
             children: [
-              const Icon(Icons.quiz, color: Colors.orange, size: 24),
+              const Icon(Icons.quiz, color: AppColors.warning, size: 24),
               const SizedBox(width: 8),
               const Text(
                 '练习题',
@@ -2554,20 +2554,20 @@ class _LessonContentState extends State<LessonContent>
                   padding:
                       const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                   decoration: BoxDecoration(
-                    color: Colors.green[100],
+                    color: AppColors.successBackground,
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       const Icon(Icons.emoji_events,
-                          color: Colors.green, size: 16),
+                          color: AppColors.success, size: 16),
                       const SizedBox(width: 4),
                       Text(
                         '得分: $score/${widget.lesson.questions.length}',
                         style: const TextStyle(
                           fontWeight: FontWeight.bold,
-                          color: Colors.green,
+                          color: AppColors.success,
                         ),
                       ),
                     ],
@@ -2578,7 +2578,7 @@ class _LessonContentState extends State<LessonContent>
                   onPressed: _resetQuiz,
                   icon: const Icon(Icons.refresh),
                   style: IconButton.styleFrom(
-                    backgroundColor: Colors.blue,
+                    backgroundColor: AppColors.primary,
                     foregroundColor: Colors.white,
                   ),
                 ),
@@ -2633,7 +2633,7 @@ class _LessonContentState extends State<LessonContent>
                   widget.ttsService.isSpeakingId('question-$qIndex')
                       ? Icons.stop_circle
                       : Icons.play_circle,
-                  color: Colors.orange,
+                  color: AppColors.warning,
                 ),
                 tooltip: '朗读题目',
               ),
@@ -2659,20 +2659,20 @@ class _LessonContentState extends State<LessonContent>
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
                     color: isWrong
-                        ? Colors.red[50]
+                        ? AppColors.errorBackground
                         : shouldShowCorrect
-                            ? Colors.green[50]
+                            ? AppColors.successBackground
                             : isSelected
-                                ? Colors.blue[50]
+                                ? AppColors.infoBackground
                                 : Colors.white,
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(
                       color: isWrong
-                          ? Colors.red[400]!
+                          ? AppColors.errorLight
                           : shouldShowCorrect
-                              ? Colors.green[400]!
+                              ? AppColors.successLight
                               : isSelected
-                                  ? Colors.blue[400]!
+                                  ? AppColors.infoLight
                                   : Colors.grey[200]!,
                       width: 2,
                     ),
@@ -2685,11 +2685,11 @@ class _LessonContentState extends State<LessonContent>
                           style: TextStyle(
                             fontSize: 20,
                             color: isWrong
-                                ? Colors.red[700]
+                                ? AppColors.errorDark
                                 : shouldShowCorrect
-                                    ? Colors.green[700]
+                                    ? AppColors.successDark
                                     : isSelected
-                                        ? Colors.blue[700]
+                                        ? AppColors.primaryDark
                                         : Colors.black87,
                             fontFamily:
                                 widget.readingPreferences.fontFamilyStyle,
@@ -2699,9 +2699,9 @@ class _LessonContentState extends State<LessonContent>
                       if (showResults) ...[
                         if (isCorrect)
                           const Icon(Icons.check_circle,
-                              color: Colors.green, size: 20)
+                              color: AppColors.success, size: 20)
                         else if (isWrong)
-                          const Icon(Icons.cancel, color: Colors.red, size: 20),
+                          const Icon(Icons.cancel, color: AppColors.error, size: 20),
                       ],
                     ],
                   ),
@@ -2809,7 +2809,7 @@ class _LessonContentState extends State<LessonContent>
                 ? _submitQuiz
                 : null,
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.orange,
+              backgroundColor: AppColors.warning,
               foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
               shape: RoundedRectangleBorder(
@@ -2878,7 +2878,7 @@ class _LessonContentState extends State<LessonContent>
             ),
             title: Row(
               children: [
-                Icon(Icons.translate, color: Colors.blue[600], size: 20),
+                Icon(Icons.translate, color: AppColors.primary, size: 20),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -2886,7 +2886,7 @@ class _LessonContentState extends State<LessonContent>
                     style: TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.bold,
-                      color: Colors.blue[800],
+                      color: AppColors.primaryDark,
                     ),
                   ),
                 ),
@@ -2894,7 +2894,7 @@ class _LessonContentState extends State<LessonContent>
                   onPressed: () => widget.ttsService.speakWord(vocabulary.word),
                   icon: Icon(
                     Icons.volume_up,
-                    color: Colors.blue[600],
+                    color: AppColors.primary,
                     size: 20,
                   ),
                   tooltip: '朗读单词',
@@ -2911,20 +2911,20 @@ class _LessonContentState extends State<LessonContent>
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: Colors.blue[50],
+                      color: AppColors.infoBackground,
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.blue[200]!),
+                      border: Border.all(color: AppColors.info),
                     ),
                     child: Row(
                       children: [
                         Icon(Icons.lightbulb_outline,
-                            color: Colors.blue[600], size: 16),
+                            color: AppColors.primary, size: 16),
                         const SizedBox(width: 8),
                         const Text(
                           '中文释义',
                           style: TextStyle(
                             fontWeight: FontWeight.w600,
-                            color: Colors.blue,
+                            color: AppColors.primary,
                           ),
                         ),
                       ],
@@ -2949,7 +2949,7 @@ class _LessonContentState extends State<LessonContent>
                         icon: const Icon(Icons.play_circle, size: 18),
                         label: const Text('朗读单词'),
                         style: TextButton.styleFrom(
-                          foregroundColor: Colors.green[600],
+                          foregroundColor: AppColors.success,
                         ),
                       ),
                       TextButton.icon(
@@ -3158,7 +3158,7 @@ class _LessonContentState extends State<LessonContent>
                         padding: const EdgeInsets.symmetric(
                             horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(
-                          color: Colors.green[100],
+                          color: AppColors.successBackground,
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
@@ -3167,7 +3167,7 @@ class _LessonContentState extends State<LessonContent>
                               : '离线词典',
                           style: TextStyle(
                             fontSize: 10,
-                            color: Colors.green[700],
+                            color: AppColors.successDark,
                             fontWeight: FontWeight.w500,
                           ),
                         ),
@@ -3203,9 +3203,9 @@ class _LessonContentState extends State<LessonContent>
                             margin: const EdgeInsets.only(top: 8),
                             padding: const EdgeInsets.all(8),
                             decoration: BoxDecoration(
-                              color: Colors.red[50],
+                              color: AppColors.errorBackground,
                               borderRadius: BorderRadius.circular(4),
-                              border: Border.all(color: Colors.red[200]!),
+                              border: Border.all(color: AppColors.error),
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -3215,28 +3215,28 @@ class _LessonContentState extends State<LessonContent>
                                   style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.bold,
-                                    color: Colors.red[700],
+                                    color: AppColors.errorDark,
                                   ),
                                 ),
                                 Text(
                                   'Word: ${entry.word}',
                                   style: TextStyle(
                                     fontSize: 11,
-                                    color: Colors.red[600],
+                                    color: AppColors.error,
                                   ),
                                 ),
                                 Text(
                                   'Meanings: ${entry.meanings}',
                                   style: TextStyle(
                                     fontSize: 11,
-                                    color: Colors.red[600],
+                                    color: AppColors.error,
                                   ),
                                 ),
                                 Text(
                                   'Source: ${entry.source}',
                                   style: TextStyle(
                                     fontSize: 11,
-                                    color: Colors.red[600],
+                                    color: AppColors.error,
                                   ),
                                 ),
                               ],
@@ -3265,9 +3265,9 @@ class _LessonContentState extends State<LessonContent>
                           Container(
                             padding: const EdgeInsets.all(8),
                             decoration: BoxDecoration(
-                              color: Colors.blue[50],
+                              color: AppColors.infoBackground,
                               borderRadius: BorderRadius.circular(6),
-                              border: Border.all(color: Colors.blue[200]!),
+                              border: Border.all(color: AppColors.info),
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -3275,14 +3275,14 @@ class _LessonContentState extends State<LessonContent>
                                 Row(
                                   children: [
                                     Icon(Icons.format_quote,
-                                        color: Colors.blue[600], size: 14),
+                                        color: AppColors.primary, size: 14),
                                     const SizedBox(width: 4),
                                     Text(
                                       '例句',
                                       style: TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w600,
-                                        color: Colors.blue[700],
+                                        color: AppColors.primaryDark,
                                       ),
                                     ),
                                   ],
@@ -3309,14 +3309,14 @@ class _LessonContentState extends State<LessonContent>
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 8, vertical: 4),
                             decoration: BoxDecoration(
-                              color: Colors.orange[100],
+                              color: AppColors.warningBackground,
                               borderRadius: BorderRadius.circular(4),
                             ),
                             child: Text(
                               entry.partOfSpeech,
                               style: TextStyle(
                                 fontSize: 12,
-                                color: Colors.orange[700],
+                                color: AppColors.warningDark,
                                 fontWeight: FontWeight.w500,
                               ),
                             ),
@@ -3338,7 +3338,7 @@ class _LessonContentState extends State<LessonContent>
                       icon: const Icon(Icons.play_circle, size: 18),
                       label: const Text('朗读单词'),
                       style: TextButton.styleFrom(
-                        foregroundColor: Colors.green[600],
+                        foregroundColor: AppColors.success,
                       ),
                     ),
                     TextButton.icon(
@@ -3386,7 +3386,7 @@ class _LessonContentState extends State<LessonContent>
           ),
           title: Row(
             children: [
-              Icon(Icons.psychology, color: Colors.blue[600], size: 20),
+              Icon(Icons.psychology, color: AppColors.primary, size: 20),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -3394,7 +3394,7 @@ class _LessonContentState extends State<LessonContent>
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
-                    color: Colors.blue[800],
+                    color: AppColors.primaryDark,
                   ),
                 ),
               ),
@@ -3412,22 +3412,22 @@ class _LessonContentState extends State<LessonContent>
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Colors.blue[50],
+                  color: AppColors.infoBackground,
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.blue[200]!),
+                  border: Border.all(color: AppColors.info),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
                       children: [
-                        Icon(Icons.psychology, color: Colors.blue[700], size: 16),
+                        Icon(Icons.psychology, color: AppColors.primaryDark, size: 16),
                         const SizedBox(width: 8),
                         Text(
                           '使用 Gemini AI 查询',
                           style: TextStyle(
                             fontWeight: FontWeight.bold,
-                            color: Colors.blue[700],
+                            color: AppColors.primaryDark,
                           ),
                         ),
                       ],
@@ -3437,7 +3437,7 @@ class _LessonContentState extends State<LessonContent>
                       '通过 Google AI Studio 的 Gemini API 获取详细的单词释义，包括发音、定义、例句和词源信息。',
                       style: TextStyle(
                         fontSize: 12,
-                        color: Colors.blue[700],
+                        color: AppColors.primaryDark,
                         height: 1.4,
                       ),
                     ),
@@ -3459,7 +3459,7 @@ class _LessonContentState extends State<LessonContent>
               icon: const Icon(Icons.psychology, size: 16),
               label: const Text('AI 查询'),
               style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.blue,
+                backgroundColor: AppColors.primary,
                 foregroundColor: Colors.white,
               ),
             ),
@@ -3702,8 +3702,8 @@ class _LessonContentState extends State<LessonContent>
               color: correctCount >= widget.lesson.questions.length * 0.8
                   ? Colors.amber
                   : correctCount >= widget.lesson.questions.length * 0.6
-                      ? Colors.green
-                      : Colors.blue,
+                      ? AppColors.success
+                      : AppColors.primary,
             ),
             const SizedBox(height: 16),
             Text(

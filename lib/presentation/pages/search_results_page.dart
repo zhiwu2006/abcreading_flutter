@@ -4,6 +4,7 @@ import '../widgets/global_search_dialog.dart';
 import '../../models/lesson.dart';
 import '../../data/default_lessons.dart';
 import '../widgets/common/common_widgets.dart';
+import '../themes/app_colors.dart';
 
 /// 搜索结果展示页面
 class SearchResultsPage extends StatelessWidget {

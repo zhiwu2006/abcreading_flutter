@@ -5,6 +5,7 @@ import 'package:flutter_tts/flutter_tts.dart';
 import '../../models/lesson.dart';
 import '../../data/default_lessons.dart';
 import '../widgets/common/common_widgets.dart';
+import '../themes/app_colors.dart';
 
 enum ClozeTestType {
   allLessons, // 所有课程
