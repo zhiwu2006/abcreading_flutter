@@ -10,6 +10,7 @@ import '../../../../data/default_lessons.dart';
 import 'services/data_management/lesson_manager_service.dart';
 import 'services/data_management/incremental_sync_service.dart';
 import 'lesson_detail_editor_page.dart';
+import '../../../widgets/common/common_widgets.dart';
 
 
 class LessonEditorPage extends StatefulWidget {
@@ -249,12 +250,10 @@ class _LessonEditorPageState extends State<LessonEditorPage> {
     try {
       // 显示清除缓存提示
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('🗑️ 正在清除缓存并重新加载...'),
-            backgroundColor: Colors.orange,
-            duration: Duration(seconds: 2),
-          ),
+        AppSnackBar.showWarning(
+          context,
+          '🗑️ 正在清除缓存并重新加载...',
+          duration: const Duration(seconds: 2),
         );
       }
 
@@ -265,22 +264,18 @@ class _LessonEditorPageState extends State<LessonEditorPage> {
       await _loadLocalLessons();
       
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('✅ 缓存已清除，重新加载了 ${_localLessons.length} 个课程'),
-            backgroundColor: Colors.green,
-            duration: const Duration(seconds: 3),
-          ),
+        AppSnackBar.showSuccess(
+          context,
+          '✅ 缓存已清除，重新加载了 ${_localLessons.length} 个课程',
+          duration: const Duration(seconds: 3),
         );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('❌ 清除缓存失败: $e'),
-            backgroundColor: Colors.red,
-            duration: const Duration(seconds: 3),
-          ),
+        AppSnackBar.showError(
+          context,
+          '❌ 清除缓存失败: $e',
+          duration: const Duration(seconds: 3),
         );
       }
     } finally {
