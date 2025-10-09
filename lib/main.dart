@@ -20,6 +20,7 @@ import 'presentation/pages/supabase_config_page.dart';
 import 'presentation/pages/lesson_source_page.dart';
 import 'utils/cache_debug_tool.dart';
 import 'presentation/pages/test_page.dart';
+import 'presentation/themes/app_theme.dart';
 
 // ============================================================================
 // 🚀 应用程序入口和初始化
@@ -79,15 +80,9 @@ class EnglishLearningApp extends StatelessWidget {
       ],
       child: MaterialApp(
         title: '英语阅读理解学习平台',
-        theme: ThemeData(
-          primarySwatch: Colors.blue,
-          fontFamily: 'TimesNewRoman',
-          useMaterial3: true,
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: const Color(0xFF3B82F6),
-            brightness: Brightness.light,
-          ),
-        ),
+        theme: AppTheme.lightTheme,
+        darkTheme: AppTheme.darkTheme,
+        themeMode: ThemeMode.light, // 可以后续添加主题切换功能
         home: const HomePage(),
         debugShowCheckedModeBanner: false,
       ),
@@ -384,7 +379,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
     return Scaffold(
       key: _scaffoldKey,
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: AppTheme.backgroundColor,
       appBar: AppBar(
         title: const Text(
           '英语阅读理解学习平台',
@@ -393,7 +388,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             color: Colors.white,
           ),
         ),
-        backgroundColor: const Color(0xFF3B82F6),
+        backgroundColor: AppTheme.primaryColor,
         foregroundColor: Colors.white,
         elevation: 0,
         leading: IconButton(
