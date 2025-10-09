@@ -21,6 +21,7 @@ import 'presentation/pages/lesson_source_page.dart';
 import 'utils/cache_debug_tool.dart';
 import 'presentation/pages/test_page.dart';
 import 'presentation/themes/app_theme.dart';
+import 'presentation/widgets/common/common_widgets.dart';
 
 // ============================================================================
 // 🚀 应用程序入口和初始化
@@ -192,12 +193,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           currentLessonIndex = progress.currentLessonIndex;
         });
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('📖 恢复学习进度: 第${progress.currentLessonNumber}课'),
-              backgroundColor: Colors.green,
-              duration: const Duration(seconds: 2),
-            ),
+          AppSnackBar.showSuccess(
+            context,
+            '📖 恢复学习进度: 第${progress.currentLessonNumber}课',
+            duration: const Duration(seconds: 2),
           );
         }
       }
@@ -266,12 +265,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         
         // 显示刷新成功的提示
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('🔄 课程数据已刷新，共 ${defaultLessons.length} 个课程'),
-              backgroundColor: Colors.blue,
-              duration: const Duration(seconds: 2),
-            ),
+          AppSnackBar.showInfo(
+            context,
+            '🔄 课程数据已刷新，共 ${defaultLessons.length} 个课程',
+            duration: const Duration(seconds: 2),
           );
         }
       } else {
@@ -279,12 +276,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     } catch (e) {
       debugPrint('刷新课程列表失败: $e');
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('❌ 刷新课程数据失败: $e'),
-            backgroundColor: Colors.red,
-            duration: const Duration(seconds: 3),
-          ),
+        AppSnackBar.showError(
+          context,
+          '❌ 刷新课程数据失败: $e',
         );
       }
     }
@@ -325,20 +319,16 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           currentLessonIndex = 0;
         });
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('✅ 学习进度已重置'),
-              backgroundColor: Colors.green,
-            ),
+          AppSnackBar.showSuccess(
+            context,
+            '✅ 学习进度已重置',
           );
         }
       } else {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('❌ 重置失败，请重试'),
-              backgroundColor: Colors.red,
-            ),
+          AppSnackBar.showError(
+            context,
+            '❌ 重置失败，请重试',
           );
         }
       }
@@ -712,11 +702,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             onTap: () async {
               Navigator.pop(context); // 关闭drawer
               await CacheDebugTool.printDebugInfo();
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('调试信息已输出到控制台'),
-                  duration: Duration(seconds: 2),
-                ),
+              AppSnackBar.showInfo(
+                context,
+                '调试信息已输出到控制台',
+                duration: const Duration(seconds: 2),
               );
             },
           ),
@@ -730,25 +719,27 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             onTap: () async {
               Navigator.pop(context); // 关闭drawer
 
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('正在重新加载缓存...'),
-                  duration: Duration(seconds: 1),
-                ),
+              AppSnackBar.showInfo(
+                context,
+                '正在重新加载缓存...',
+                duration: const Duration(seconds: 1),
               );
 
               final result = await CacheDebugTool.forceReloadCache();
 
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(result['success']
-                      ? '缓存重新加载成功，共 ${result['lessons_count']} 个课程'
-                      : '缓存重新加载失败: ${result['error']}'),
-                  backgroundColor:
-                      result['success'] ? Colors.green : Colors.red,
+              if (result['success']) {
+                AppSnackBar.showSuccess(
+                  context,
+                  '缓存重新加载成功，共 ${result['lessons_count']} 个课程',
                   duration: const Duration(seconds: 3),
-                ),
-              );
+                );
+              } else {
+                AppSnackBar.showError(
+                  context,
+                  '缓存重新加载失败: ${result['error']}',
+                  duration: const Duration(seconds: 3),
+                );
+              }
             },
           ),
           // Provider 刷新功能已移除（未使用）
@@ -3527,13 +3518,19 @@ class _LessonContentState extends State<LessonContent>
   /// 显示提示消息
   void _showSnackBar(String message, {bool isError = false}) {
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(message),
-          backgroundColor: isError ? Colors.red : Colors.green,
+      if (isError) {
+        AppSnackBar.showError(
+          context,
+          message,
           duration: const Duration(seconds: 3),
-        ),
-      );
+        );
+      } else {
+        AppSnackBar.showSuccess(
+          context,
+          message,
+          duration: const Duration(seconds: 3),
+        );
+      }
     }
   }
 
@@ -3569,12 +3566,10 @@ class _LessonContentState extends State<LessonContent>
 
         // 显示成功提示
         if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('已打开 $dictName 查询 "$word"'),
-              backgroundColor: Colors.green,
-              duration: const Duration(seconds: 2),
-            ),
+          AppSnackBar.showSuccess(
+            context,
+            '已打开 $dictName 查询 "$word"',
+            duration: const Duration(seconds: 2),
           );
         }
       } else {
@@ -3583,10 +3578,11 @@ class _LessonContentState extends State<LessonContent>
     } catch (e) {
       // 如果打开失败，提供复制链接选项
       if (context.mounted) {
+        // 这个有 action，暂时保持原样或使用自定义 SnackBar
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('无法打开 $dictName，已复制链接到剪贴板'),
-            backgroundColor: Colors.orange,
+            content: const Text('无法打开词典，已复制链接到剪贴板'),
+            backgroundColor: AppColors.warning,
             duration: const Duration(seconds: 3),
             action: SnackBarAction(
               label: '重试',
