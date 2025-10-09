@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../modules/lesson_editor/lesson_editor_module.dart';
+import '../widgets/common/common_widgets.dart';
 
 class SupabaseConfigPage extends StatefulWidget {
   const SupabaseConfigPage({super.key});
@@ -73,12 +74,11 @@ class _SupabaseConfigPageState extends State<SupabaseConfigPage> {
       });
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(connected ? '✅ Supabase配置成功！' : '❌ 连接测试失败，请检查配置'),
-            backgroundColor: connected ? Colors.green : Colors.red,
-          ),
-        );
+        if (connected) {
+          AppSnackBar.showSuccess(context, '✅ Supabase配置成功！');
+        } else {
+          AppSnackBar.showError(context, '❌ 连接测试失败，请检查配置');
+        }
       }
 
       if (connected && mounted) {
@@ -86,12 +86,7 @@ class _SupabaseConfigPageState extends State<SupabaseConfigPage> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('❌ 配置失败: $e'),
-            backgroundColor: Colors.red,
-          ),
-        );
+        AppSnackBar.showError(context, '❌ 配置失败: $e');
       }
     } finally {
       setState(() {

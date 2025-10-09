@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'dart:async';
 import '../modules/lesson_editor/lesson_editor_module.dart';
 import '../../models/lesson.dart';
+import '../widgets/common/common_widgets.dart';
 
 class EnhancedLessonListPage extends StatefulWidget {
   const EnhancedLessonListPage({super.key});
@@ -122,13 +123,19 @@ class _EnhancedLessonListPageState extends State<EnhancedLessonListPage> {
         type == 'manual_sync_completed' ||
         (type == 'auto_sync_completed' && (status['changed_count'] ?? 0) > 0)) {
       
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(success ? '✅ $message' : '❌ $message'),
-          backgroundColor: success ? Colors.green : Colors.red,
+      if (success) {
+        AppSnackBar.showSuccess(
+          context,
+          message,
           duration: const Duration(seconds: 3),
-        ),
-      );
+        );
+      } else {
+        AppSnackBar.showError(
+          context,
+          message,
+          duration: const Duration(seconds: 3),
+        );
+      }
     }
   }
 
@@ -150,22 +157,18 @@ class _EnhancedLessonListPageState extends State<EnhancedLessonListPage> {
         await _loadLessons();
         
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('⚠️ 同步失败，显示本地数据: ${syncResult['message']}'),
-              backgroundColor: Colors.orange,
-            ),
+          AppSnackBar.showWarning(
+            context,
+            '⚠️ 同步失败，显示本地数据: ${syncResult['message']}',
           );
         }
       }
     } catch (e) {
       print('❌ 刷新数据失败: $e');
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('❌ 刷新失败: $e'),
-            backgroundColor: Colors.red,
-          ),
+        AppSnackBar.showError(
+          context,
+          '❌ 刷新失败: $e',
         );
       }
     } finally {
@@ -464,11 +467,10 @@ class _EnhancedLessonListPageState extends State<EnhancedLessonListPage> {
   /// 打开课程详情
   void _openLesson(Lesson lesson) {
     // 这里可以导航到课程详情页面
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('打开课程: ${lesson.title}'),
-        duration: const Duration(seconds: 1),
-      ),
+    AppSnackBar.showInfo(
+      context,
+      '打开课程: ${lesson.title}',
+      duration: const Duration(seconds: 1),
     );
   }
 
@@ -476,43 +478,37 @@ class _EnhancedLessonListPageState extends State<EnhancedLessonListPage> {
   void _showSyncSettings() {
     final syncStatus = _autoSyncService.getStatus();
     
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('同步设置'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Supabase 连接: ${syncStatus['supabase_connected'] ? '已连接' : '未连接'}'),
-            const SizedBox(height: 8),
-            Text('自动同步: ${syncStatus['is_auto_sync_enabled'] ? '已启用' : '已禁用'}'),
-            const SizedBox(height: 8),
-            Text('同步间隔: ${syncStatus['sync_interval_minutes']} 分钟'),
-            const SizedBox(height: 8),
-            Text('数据源: ${_getSourceName(syncStatus['lesson_manager_source'])}'),
-            const SizedBox(height: 16),
-            if (_lastSyncTime != null) ...[
-              Text('最后同步: ${_formatDateTime(_lastSyncTime!)}'),
-              const SizedBox(height: 8),
-            ],
-            Text('课程数量: ${_lessons.length}'),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.pop(context);
-              _refreshData();
-            },
-            child: const Text('手动同步'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('关闭'),
-          ),
-        ],
+    // 构建同步状态信息
+    final statusInfo = StringBuffer();
+    statusInfo.writeln('Supabase 连接: ${syncStatus['supabase_connected'] ? '已连接' : '未连接'}');
+    statusInfo.writeln('自动同步: ${syncStatus['is_auto_sync_enabled'] ? '已启用' : '已禁用'}');
+    statusInfo.writeln('同步间隔: ${syncStatus['sync_interval_minutes']} 分钟');
+    statusInfo.writeln('数据源: ${_getSourceName(syncStatus['lesson_manager_source'])}');
+    if (_lastSyncTime != null) {
+      statusInfo.writeln('最后同步: ${_formatDateTime(_lastSyncTime!)}');
+    }
+    statusInfo.write('课程数量: ${_lessons.length}');
+    
+    AppDialog.showCustom(
+      context,
+      title: '同步设置',
+      content: Text(
+        statusInfo.toString(),
+        style: const TextStyle(fontSize: 14, height: 1.5),
       ),
+      actions: [
+        TextButton(
+          onPressed: () {
+            Navigator.pop(context);
+            _refreshData();
+          },
+          child: const Text('手动同步'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('关闭'),
+        ),
+      ],
     );
   }
 

@@ -6,6 +6,7 @@ import '../../models/lesson.dart';
 import '../../data/default_lessons.dart';
 import '../../presentation/modules/lesson_editor/services/data_management/sync_progress_service.dart';
 import '../../presentation/modules/lesson_editor/services/data_management/lesson_manager_service.dart';
+import '../widgets/common/common_widgets.dart';
 
 enum TestType {
   wordToChinese, // 英语单词 -> 中文释义
@@ -1432,11 +1433,9 @@ class _WordTestPageState extends State<WordTestPage> {
     }
 
     if (allVocabulary.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('选择的课程中没有词汇'),
-          backgroundColor: Colors.orange,
-        ),
+      AppSnackBar.showWarning(
+        context,
+        '选择的课程中没有词汇',
       );
       return;
     }
@@ -1471,11 +1470,9 @@ class _WordTestPageState extends State<WordTestPage> {
     }
 
     if (allVocabulary.length < 10) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('词汇数量不足，至少需要10个词汇进行配对测试'),
-          backgroundColor: Colors.orange,
-        ),
+      AppSnackBar.showWarning(
+        context,
+        '词汇数量不足，至少需要10个词汇进行配对测试',
       );
       return;
     }
