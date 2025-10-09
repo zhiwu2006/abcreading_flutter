@@ -19,7 +19,6 @@ import 'core/config/supabase_config.dart';
 import 'presentation/pages/supabase_config_page.dart';
 import 'presentation/pages/lesson_source_page.dart';
 import 'utils/cache_debug_tool.dart';
-import 'utils/provider_refresh_tool.dart';
 import 'presentation/pages/test_page.dart';
 
 // ============================================================================
