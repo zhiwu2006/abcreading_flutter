@@ -10,7 +10,7 @@ import '../../../../data/default_lessons.dart';
 import 'services/data_management/lesson_manager_service.dart';
 import 'services/data_management/incremental_sync_service.dart';
 import 'lesson_detail_editor_page.dart';
-import '../../../widgets/common/common_widgets.dart';
+import '../../widgets/common/common_widgets.dart';
 
 
 class LessonEditorPage extends StatefulWidget {

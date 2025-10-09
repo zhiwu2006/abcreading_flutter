@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../models/lesson.dart';
 import 'services/data_management/lesson_manager_service.dart';
-import '../../../widgets/common/common_widgets.dart';
+import '../../widgets/common/common_widgets.dart';
 
 class LessonDetailEditorPage extends StatefulWidget {
   final Lesson lesson;
