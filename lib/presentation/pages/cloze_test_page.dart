@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:flutter_tts/flutter_tts.dart';
 import '../../models/lesson.dart';
 import '../../data/default_lessons.dart';
+import '../widgets/common/common_widgets.dart';
 
 enum ClozeTestType {
   allLessons, // 所有课程
@@ -878,11 +879,9 @@ class _ClozeTestPageState extends State<ClozeTestPage> {
     }
 
     if (availableSentences.length < _settings.questionCount) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('可用句子数量不足，当前只有 ${availableSentences.length} 个句子'),
-          backgroundColor: Colors.orange,
-        ),
+      AppSnackBar.showWarning(
+        context,
+        '可用句子数量不足，当前只有 ${availableSentences.length} 个句子',
       );
       return;
     }

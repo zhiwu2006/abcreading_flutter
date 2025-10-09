@@ -3,6 +3,7 @@ import '../../services/tts_service.dart';
 import '../widgets/global_search_dialog.dart';
 import '../../models/lesson.dart';
 import '../../data/default_lessons.dart';
+import '../widgets/common/common_widgets.dart';
 
 /// 搜索结果展示页面
 class SearchResultsPage extends StatelessWidget {
@@ -254,11 +255,10 @@ class SearchResultsPage extends StatelessWidget {
                 IconButton(
                   onPressed: () {
                     // 这里可以跳转到课程详情页面
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text('跳转到第${lesson.lesson}课'),
-                        duration: const Duration(seconds: 1),
-                      ),
+                    AppSnackBar.showInfo(
+                      context,
+                      '跳转到第${lesson.lesson}课',
+                      duration: const Duration(seconds: 1),
                     );
                   },
                   icon: const Icon(Icons.arrow_forward_ios),
