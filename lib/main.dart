@@ -36,10 +36,6 @@ void main() async {
     final url = await SupabaseConfig.getUrl();
     final anonKey = await SupabaseConfig.getAnonKey();
 
-    //print('🔄 正在初始化Supabase...');
-    //print('URL: $url');
-    //print('Key: ${anonKey.substring(0, 20)}...');
-
     // 检查配置是否有效
     final isConfigValid = await SupabaseConfig.isConfigValid();
     if (isConfigValid) {
@@ -49,17 +45,9 @@ void main() async {
       );
 
       // 测试连接
-      final connectionTest = await SupabaseService.instance.testConnection();
-      if (connectionTest) {
-        //print('✅ Supabase初始化并连接成功');
-      } else {
-        //print('⚠️ Supabase初始化成功但连接测试失败');
-      }
-    } else {
-      //print('⚠️ Supabase配置无效，将使用本地存储模式');
+      await SupabaseService.instance.testConnection();
     }
   } catch (e) {
-    //print('❌ Supabase初始化失败: $e');
     // 继续运行应用，使用本地存储
   }
 
@@ -71,8 +59,7 @@ void main() async {
   await EnhancedDictionaryService.initialize();
 
   // 初始化自动同步服务
-  final autoSyncService = AutoSyncService.instance;
-  //print('🚀 自动同步服务已启动');
+  AutoSyncService.instance;
 
   runApp(const EnglishLearningApp());
 }
@@ -258,14 +245,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   /// 刷新课程数据（用于页面重新显示时）
   Future<void> _refreshLessonsFromManager() async {
     try {
-      //print('🔄 主界面检测到页面重新显示，正在刷新课程数据...');
       
       // 强制刷新课程管理器缓存
       await LessonManagerService.instance.forceReloadLocalCache();
       
       // 强制使用本地课程数据（确保获取最新数据）
       final lessons = await LessonManagerService.instance.getLocalLessons();
-      //print('📊 从本地缓存获取到 ${lessons.length} 个课程');
       
       if (lessons.isNotEmpty) {
         final prevIndex = currentLessonIndex;
@@ -283,7 +268,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               : prevIndex;
         });
         
-        //print('✅ 主界面课程数据已刷新，从 $oldCount 个更新为 ${defaultLessons.length} 个课程');
         
         // 显示刷新成功的提示
         if (mounted) {
@@ -296,7 +280,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           );
         }
       } else {
-        //print('⚠️ 没有获取到课程数据');
       }
     } catch (e) {
       debugPrint('刷新课程列表失败: $e');
@@ -3025,26 +3008,18 @@ class _LessonContentState extends State<LessonContent>
     } else {
       // 如果没有找到课程词汇释义，尝试查询离线字典
       try {
-        //print('🔍 Looking up word: $cleanWord');
         final dictionaryEntry =
             await EnhancedDictionaryService.lookupWord(cleanWord);
 
         if (dictionaryEntry != null) {
-          //print('✅ Found dictionary entry:');
-          //print('  Word: ${dictionaryEntry.word}');
-          //print('  Primary meaning: ${dictionaryEntry.primaryMeaning}');
-          //print('  All meanings: ${dictionaryEntry.meanings}');
-          //print('  Source: ${dictionaryEntry.source}');
 
           // 显示离线字典释义
           await _showDictionaryMeaning(context, dictionaryEntry, originalWord);
         } else {
-          //print('❌ No dictionary entry found for: $cleanWord');
           // 显示 Gemini AI 查询选项
           await _showGeminiQueryOption(context, cleanWord, originalWord);
         }
       } catch (e) {
-        //print('❌ Dictionary lookup error: $e');
         // 出错直接返回
       }
     }
