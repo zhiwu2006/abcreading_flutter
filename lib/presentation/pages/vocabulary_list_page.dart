@@ -4,6 +4,7 @@ import 'package:flutter_tts/flutter_tts.dart';
 import '../../data/default_lessons.dart';
 import '../../models/lesson.dart';
 import 'unfamiliar_words_test_page.dart';
+import '../widgets/common/common_widgets.dart';
 
 class VocabularyListPage extends StatefulWidget {
   const VocabularyListPage({super.key});
@@ -108,12 +109,10 @@ class _VocabularyListPageState extends State<VocabularyListPage> {
         counts.remove(word);
         await _saveWordTestCounts(counts);
         
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('🎉 "$word" 已连续答对3次，自动移出不熟悉列表！'),
-            backgroundColor: Colors.green,
-            duration: const Duration(seconds: 3),
-          ),
+        AppSnackBar.showSuccess(
+          context,
+          '🎉 "$word" 已连续答对3次，自动移出不熟悉列表！',
+          duration: const Duration(seconds: 3),
         );
       }
     } else {
@@ -249,25 +248,13 @@ class _VocabularyListPageState extends State<VocabularyListPage> {
   /// 清除最后点击的单词记录
   Future<void> _clearLastClickedWord() async {
     // 显示确认对话框
-    final shouldClear = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('清除定位记录'),
-        content: Text('确定要清除当前记录的单词"$_lastClickedWord"吗？\n\n清除后下次打开将不会自动定位。'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('取消'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.orange[600],
-            ),
-            child: const Text('清除', style: TextStyle(color: Colors.white)),
-          ),
-        ],
-      ),
+    final shouldClear = await AppDialog.showConfirm(
+      context,
+      title: '清除定位记录',
+      message: '确定要清除当前记录的单词"$_lastClickedWord"吗？\n\n清除后下次打开将不会自动定位。',
+      confirmText: '清除',
+      cancelText: '取消',
+      isDangerous: true,
     );
 
     if (shouldClear == true) {
@@ -278,12 +265,10 @@ class _VocabularyListPageState extends State<VocabularyListPage> {
         _hasAutoScrolled = false;
       });
       
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('✅ 定位记录已清除'),
-          backgroundColor: Colors.green,
-          duration: Duration(seconds: 2),
-        ),
+      AppSnackBar.showSuccess(
+        context,
+        '✅ 定位记录已清除',
+        duration: const Duration(seconds: 2),
       );
     }
   }
@@ -306,23 +291,19 @@ class _VocabularyListPageState extends State<VocabularyListPage> {
     await _saveUnfamiliarWords();
 
     final isUnfamiliar = _unfamiliarWords.contains(word);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(isUnfamiliar ? '已标记为不熟悉单词' : '已移除不熟悉标记'),
-        duration: const Duration(seconds: 1),
-        backgroundColor: isUnfamiliar ? Colors.orange : Colors.green,
-      ),
-    );
+    if (isUnfamiliar) {
+      AppSnackBar.showWarning(context, '已标记为不熟悉单词', duration: const Duration(seconds: 1));
+    } else {
+      AppSnackBar.showSuccess(context, '已移除不熟悉标记', duration: const Duration(seconds: 1));
+    }
   }
 
   /// 导航到不熟悉单词测试
   void _navigateToUnfamiliarWordsTest() {
     if (_unfamiliarWords.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('暂无不熟悉单词，请先标记一些单词'),
-          backgroundColor: Colors.orange,
-        ),
+      AppSnackBar.showWarning(
+        context,
+        '暂无不熟悉单词，请先标记一些单词',
       );
       return;
     }
@@ -386,12 +367,10 @@ class _VocabularyListPageState extends State<VocabularyListPage> {
           IconButton(
             icon: const Icon(Icons.info),
             onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text('当前记录的单词: ${_lastClickedWord ?? "无"}'),
-                  duration: const Duration(seconds: 3),
-                  backgroundColor: Colors.orange[600],
-                ),
+              AppSnackBar.showInfo(
+                context,
+                '当前记录的单词: ${_lastClickedWord ?? "无"}',
+                duration: const Duration(seconds: 3),
               );
             },
             tooltip: '显示当前记录的单词',
