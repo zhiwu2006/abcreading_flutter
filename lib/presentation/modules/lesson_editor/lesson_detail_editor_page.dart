@@ -3,6 +3,7 @@ import '../../../../models/lesson.dart';
 import 'services/data_management/lesson_manager_service.dart';
 import '../../widgets/common/common_widgets.dart';
 import '../../themes/app_colors.dart';
+import '../../../../core/utils/form_validators.dart';
 
 class LessonDetailEditorPage extends StatefulWidget {
   final Lesson lesson;
@@ -241,30 +242,33 @@ class _LessonDetailEditorPageState extends State<LessonDetailEditorPage> {
     }
   }
 
-  /// 验证课程数据
+  /// 验证课程数据（使用 FormValidators 工具）
   ({bool isValid, String errorMessage}) _validateLessonData() {
     // 验证课程编号
-    final lessonNumberText = _lessonNumberController.text.trim();
-    if (lessonNumberText.isEmpty) {
-      return (isValid: false, errorMessage: '课程编号不能为空');
-    }
-    
-    final lessonNumber = int.tryParse(lessonNumberText);
-    if (lessonNumber == null || lessonNumber <= 0) {
-      return (isValid: false, errorMessage: '课程编号必须是正整数');
+    final lessonNumberResult = FormValidators.validateLessonNumber(
+      _lessonNumberController.text,
+    );
+    if (!lessonNumberResult.isValid) {
+      return (isValid: false, errorMessage: lessonNumberResult.errorMessage);
     }
 
     // 验证标题
-    if (_titleController.text.trim().isEmpty) {
-      return (isValid: false, errorMessage: '课程标题不能为空');
+    final titleResult = FormValidators.validateLessonTitle(
+      _titleController.text,
+    );
+    if (!titleResult.isValid) {
+      return (isValid: false, errorMessage: titleResult.errorMessage);
     }
 
     // 验证内容
-    if (_contentController.text.trim().isEmpty) {
-      return (isValid: false, errorMessage: '课程内容不能为空');
+    final contentResult = FormValidators.validateLessonContent(
+      _contentController.text,
+    );
+    if (!contentResult.isValid) {
+      return (isValid: false, errorMessage: contentResult.errorMessage);
     }
 
-    // 验证问题答案
+    // 验证问题
     for (int i = 0; i < _questionControllers.length; i++) {
       final controllers = _questionControllers[i];
       final question = controllers['question']!.text.trim();
@@ -274,16 +278,40 @@ class _LessonDetailEditorPageState extends State<LessonDetailEditorPage> {
       final optionD = controllers['optionD']!.text.trim();
       final answer = controllers['answer'] as String;
 
+      // 如果有任何内容，则需要全部验证
       if (question.isNotEmpty || optionA.isNotEmpty || optionB.isNotEmpty || 
           optionC.isNotEmpty || optionD.isNotEmpty) {
-        if (question.isEmpty) {
-          return (isValid: false, errorMessage: '第${i + 1}个问题的问题内容不能为空');
+        
+        // 验证问题内容
+        final questionResult = FormValidators.validateQuestionText(
+          question,
+          index: i + 1,
+        );
+        if (!questionResult.isValid) {
+          return (isValid: false, errorMessage: questionResult.errorMessage);
         }
-        if (optionA.isEmpty || optionB.isEmpty || optionC.isEmpty || optionD.isEmpty) {
-          return (isValid: false, errorMessage: '第${i + 1}个问题的所有选项都不能为空');
+        
+        // 验证选项
+        final optionsResult = FormValidators.validateQuestionOptions(
+          {
+            'A': optionA,
+            'B': optionB,
+            'C': optionC,
+            'D': optionD,
+          },
+          index: i + 1,
+        );
+        if (!optionsResult.isValid) {
+          return (isValid: false, errorMessage: optionsResult.errorMessage);
         }
-        if (!['A', 'B', 'C', 'D'].contains(answer)) {
-          return (isValid: false, errorMessage: '第${i + 1}个问题的正确答案必须是A、B、C或D');
+        
+        // 验证答案
+        final answerResult = FormValidators.validateQuestionAnswer(
+          answer,
+          index: i + 1,
+        );
+        if (!answerResult.isValid) {
+          return (isValid: false, errorMessage: answerResult.errorMessage);
         }
       }
     }

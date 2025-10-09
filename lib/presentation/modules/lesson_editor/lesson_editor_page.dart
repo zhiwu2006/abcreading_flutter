@@ -12,6 +12,7 @@ import 'services/data_management/incremental_sync_service.dart';
 import 'lesson_detail_editor_page.dart';
 import '../../widgets/common/common_widgets.dart';
 import '../../themes/app_colors.dart';
+import '../../../../core/utils/form_validators.dart';
 
 
 class LessonEditorPage extends StatefulWidget {
@@ -68,7 +69,7 @@ class _LessonEditorPageState extends State<LessonEditorPage> {
     );
   }
 
-  /// 验证课程数据
+  /// 验证课程数据（使用 FormValidators 工具）
   List<String> _validateLessons(List<Lesson> lessons) {
     final errors = <String>[];
     
@@ -76,43 +77,85 @@ class _LessonEditorPageState extends State<LessonEditorPage> {
       final lesson = lessons[i];
       final prefix = '第${i + 1}个课程';
       
-      if (lesson.lesson <= 0) {
-        errors.add('$prefix: 课程编号必须大于0');
+      // 验证课程编号
+      final lessonNumberResult = FormValidators.validatePositiveInteger(
+        lesson.lesson.toString(),
+        fieldName: '$prefix的课程编号',
+      );
+      if (!lessonNumberResult.isValid) {
+        errors.add(lessonNumberResult.errorMessage);
       }
       
-      if (lesson.title.trim().isEmpty) {
-        errors.add('$prefix: 课程标题不能为空');
+      // 验证标题
+      final titleResult = FormValidators.validateNotEmpty(
+        lesson.title,
+        fieldName: '$prefix的课程标题',
+      );
+      if (!titleResult.isValid) {
+        errors.add(titleResult.errorMessage);
       }
       
-      if (lesson.content.trim().isEmpty) {
-        errors.add('$prefix: 课程内容不能为空');
+      // 验证内容
+      final contentResult = FormValidators.validateNotEmpty(
+        lesson.content,
+        fieldName: '$prefix的课程内容',
+      );
+      if (!contentResult.isValid) {
+        errors.add(contentResult.errorMessage);
       }
       
       // 验证词汇
       for (int j = 0; j < lesson.vocabulary.length; j++) {
         final vocab = lesson.vocabulary[j];
-        if (vocab.word.trim().isEmpty) {
-          errors.add('$prefix: 第${j + 1}个词汇的单词不能为空');
+        
+        final wordResult = FormValidators.validateVocabularyWord(
+          vocab.word,
+          index: j + 1,
+        );
+        if (!wordResult.isValid) {
+          errors.add('$prefix: ${wordResult.errorMessage}');
         }
-        if (vocab.meaning.trim().isEmpty) {
-          errors.add('$prefix: 第${j + 1}个词汇的含义不能为空');
+        
+        final meaningResult = FormValidators.validateVocabularyMeaning(
+          vocab.meaning,
+          index: j + 1,
+        );
+        if (!meaningResult.isValid) {
+          errors.add('$prefix: ${meaningResult.errorMessage}');
         }
       }
       
       // 验证问题
       for (int j = 0; j < lesson.questions.length; j++) {
         final question = lesson.questions[j];
-        if (question.question.trim().isEmpty) {
-          errors.add('$prefix: 第${j + 1}个问题的问题内容不能为空');
+        
+        final questionResult = FormValidators.validateQuestionText(
+          question.question,
+          index: j + 1,
+        );
+        if (!questionResult.isValid) {
+          errors.add('$prefix: ${questionResult.errorMessage}');
         }
-        if (question.options.a.trim().isEmpty || 
-            question.options.b.trim().isEmpty ||
-            question.options.c.trim().isEmpty ||
-            question.options.d.trim().isEmpty) {
-          errors.add('$prefix: 第${j + 1}个问题的所有选项都不能为空');
+        
+        final optionsResult = FormValidators.validateQuestionOptions(
+          {
+            'A': question.options.a,
+            'B': question.options.b,
+            'C': question.options.c,
+            'D': question.options.d,
+          },
+          index: j + 1,
+        );
+        if (!optionsResult.isValid) {
+          errors.add('$prefix: ${optionsResult.errorMessage}');
         }
-        if (!['A', 'B', 'C', 'D'].contains(question.answer)) {
-          errors.add('$prefix: 第${j + 1}个问题的正确答案必须是A、B、C或D');
+        
+        final answerResult = FormValidators.validateQuestionAnswer(
+          question.answer,
+          index: j + 1,
+        );
+        if (!answerResult.isValid) {
+          errors.add('$prefix: ${answerResult.errorMessage}');
         }
       }
     }
