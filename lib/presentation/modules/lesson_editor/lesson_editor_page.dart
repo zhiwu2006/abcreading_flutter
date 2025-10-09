@@ -6,7 +6,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
 import 'dart:io';
 import '../../../../models/lesson.dart';
-import '../../../../data/default_lessons.dart';
 import 'services/data_management/lesson_manager_service.dart';
 import 'services/data_management/incremental_sync_service.dart';
 import 'lesson_detail_editor_page.dart';
@@ -216,35 +215,6 @@ class _LessonEditorPageState extends State<LessonEditorPage> {
   }
 
   /// 重新加载课程（不清除缓存）
-  Future<void> _reloadLessonsWithoutClearingCache() async {
-    setState(() {
-      _isLoading = true;
-    });
-
-    try {
-      // 强制刷新缓存，确保获取最新数据
-      await LessonManagerService.instance.forceReloadLocalCache();
-      
-      // 直接获取本地课程，确保获取最新数据
-      final lessons = await LessonManagerService.instance.getLocalLessons();
-      
-      setState(() {
-        _localLessons = lessons;
-        _isLoading = false;
-        _errorMessage = null; // 清除错误信息
-      });
-      
-      _sortLessons();
-      
-      print('🔄 课程列表已更新，当前课程数量: ${_localLessons.length}');
-    } catch (e) {
-      print('❌ 重新加载课程失败: $e');
-      setState(() {
-        _errorMessage = '重新加载课程失败: $e';
-        _isLoading = false;
-      });
-    }
-  }
 
   /// 强制重新加载课程列表（用于删除后立即更新）
   Future<void> _forceReloadAfterDelete() async {
@@ -1043,31 +1013,6 @@ class _LessonEditorPageState extends State<LessonEditorPage> {
   }
 
   /// 删除课程后自动同步到数据库（使用增量同步）
-  Future<void> _syncToDatabaseAfterDelete() async {
-    try {
-      print('🔄 删除课程后增量同步到数据库...');
-      
-      // 使用智能增量同步，只同步变化的数据
-      final incrementalSync = IncrementalSyncService.instance;
-      final syncResult = await incrementalSync.smartIncrementalSync();
-      
-      if (syncResult['success']) {
-        final changes = syncResult['changes'];
-        final deletedCount = changes['deleted_lessons']?.length ?? 0;
-        final addedCount = changes['added_lessons']?.length ?? 0;
-        final updatedCount = changes['updated_lessons']?.length ?? 0;
-        
-        print('✅ 增量同步完成:');
-        print('  - 删除: $deletedCount 个课程');
-        print('  - 新增: $addedCount 个课程');
-        print('  - 更新: $updatedCount 个课程');
-      } else {
-        print('❌ 增量同步失败: ${syncResult['message']}');
-      }
-    } catch (e) {
-      print('❌ 增量同步异常: $e');
-    }
-  }
 
   /// 数据库去重操作
   Future<void> _deduplicateDatabase() async {
@@ -1173,35 +1118,6 @@ class _LessonEditorPageState extends State<LessonEditorPage> {
     }
   }
 
-  Future<void> _showSyncDialog() async {
-    final action = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('数据库同步'),
-        content: const Text('请选择同步方向：'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, 'from_db'),
-            child: const Text('从数据库同步到本地'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(context, 'to_db'),
-            child: const Text('上传本地到数据库'),
-          ),
-        ],
-      ),
-    );
-
-    if (action == 'to_db') {
-      await _syncToDatabase();
-    } else if (action == 'from_db') {
-      await _syncFromDatabase();
-    }
-  }
 
   Future<void> _navigateToLessonDetail(Lesson lesson) async {
     final result = await Navigator.push(
