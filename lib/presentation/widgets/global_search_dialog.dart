@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'dart:async';
 import '../../models/lesson.dart';
 import '../../data/default_lessons.dart';
 import '../pages/search_results_page.dart';
@@ -16,6 +17,8 @@ class _GlobalSearchDialogState extends State<GlobalSearchDialog> {
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
   bool _isSearching = false;
+  Timer? _debounceTimer; // 防抖定时器
+  static const int _maxResults = 100; // 最大结果数量
 
   @override
   void initState() {
@@ -30,7 +33,19 @@ class _GlobalSearchDialogState extends State<GlobalSearchDialog> {
   void dispose() {
     _searchController.dispose();
     _searchFocusNode.dispose();
+    _debounceTimer?.cancel(); // 取消防抖定时器
     super.dispose();
+  }
+
+  /// 防抖搜索 - 避免频繁触发
+  void _debounceSearch() {
+    // 取消之前的定时器
+    _debounceTimer?.cancel();
+    
+    // 设置新的定时器（300ms 延迟）
+    _debounceTimer = Timer(const Duration(milliseconds: 300), () {
+      _performSearch();
+    });
   }
 
   /// 执行搜索
@@ -44,21 +59,33 @@ class _GlobalSearchDialogState extends State<GlobalSearchDialog> {
 
     // 搜索所有课程中包含该单词的句子
     final searchResults = <SearchResult>[];
+    int resultCount = 0; // 结果计数器
+    bool limitReached = false; // 是否达到限制
     
+    outerLoop:
     for (final lesson in defaultLessons) {
       // 搜索故事内容
       final storyMatches = _findWordInText(lesson.content, query);
       for (final match in storyMatches) {
+        if (resultCount >= _maxResults) {
+          limitReached = true;
+          break outerLoop;
+        }
         searchResults.add(SearchResult(
           lesson: lesson,
           text: match,
           type: SearchResultType.story,
           word: query,
         ));
+        resultCount++;
       }
 
       // 搜索重点句子
       for (final sentence in lesson.sentences) {
+        if (resultCount >= _maxResults) {
+          limitReached = true;
+          break outerLoop;
+        }
         final sentenceText = sentence.text;
         if (_containsWord(sentenceText, query)) {
           searchResults.add(SearchResult(
@@ -67,11 +94,16 @@ class _GlobalSearchDialogState extends State<GlobalSearchDialog> {
             type: SearchResultType.sentence,
             word: query,
           ));
+          resultCount++;
         }
       }
 
       // 搜索词汇释义
       for (final vocab in lesson.vocabulary) {
+        if (resultCount >= _maxResults) {
+          limitReached = true;
+          break outerLoop;
+        }
         if (_containsWord(vocab.meaning, query) || 
             _containsWord(vocab.word, query)) {
           searchResults.add(SearchResult(
@@ -80,11 +112,16 @@ class _GlobalSearchDialogState extends State<GlobalSearchDialog> {
             type: SearchResultType.vocabulary,
             word: query,
           ));
+          resultCount++;
         }
       }
 
       // 搜索问题内容
       for (final question in lesson.questions) {
+        if (resultCount >= _maxResults) {
+          limitReached = true;
+          break outerLoop;
+        }
         final questionText = question.question;
         if (_containsWord(questionText, query)) {
           searchResults.add(SearchResult(
@@ -93,10 +130,15 @@ class _GlobalSearchDialogState extends State<GlobalSearchDialog> {
             type: SearchResultType.question,
             word: query,
           ));
+          resultCount++;
         }
         // 搜索选项
         final optionsMap = question.options.optionsMap;
         for (final entry in optionsMap.entries) {
+          if (resultCount >= _maxResults) {
+            limitReached = true;
+            break outerLoop;
+          }
           final optionKey = entry.key;
           final optionText = entry.value;
           if (_containsWord(optionText, query)) {
@@ -120,15 +162,29 @@ class _GlobalSearchDialogState extends State<GlobalSearchDialog> {
 
     // 跳转到搜索结果页面
     if (mounted) {
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (context) => SearchResultsPage(
-            query: query,
-            results: searchResults,
+      // 如果达到结果限制，显示提示
+      if (limitReached) {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => SearchResultsPage(
+              query: query,
+              results: searchResults,
+              message: '找到超过 $_maxResults 条结果，仅显示前 $_maxResults 条',
+            ),
           ),
-        ),
-      );
+        );
+      } else {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => SearchResultsPage(
+              query: query,
+              results: searchResults,
+            ),
+          ),
+        );
+      }
     }
   }
 
@@ -219,9 +275,15 @@ class _GlobalSearchDialogState extends State<GlobalSearchDialog> {
                 fillColor: Colors.grey[50],
               ),
               onChanged: (value) {
-                setState(() {});
+                // 使用防抖避免频繁搜索
+                setState(() {}); // 更新 UI（显示清除按钮等）
+                if (value.trim().isNotEmpty) {
+                  _debounceSearch(); // 防抖触发搜索
+                }
               },
               onSubmitted: (value) {
+                // 立即搜索（回车键）
+                _debounceTimer?.cancel(); // 取消防抖
                 _performSearch();
               },
             ),

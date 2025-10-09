@@ -1090,6 +1090,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             shrinkWrap: true,
             physics: const ClampingScrollPhysics(),
             itemCount: _getDigitFilteredLessons().length,
+            itemExtent: 76, // 固定高度，提升滚动性能
+            cacheExtent: 500, // 增加缓存范围
+            addAutomaticKeepAlives: false, // 减少内存占用
+            addRepaintBoundaries: true, // 优化重绘
             itemBuilder: (context, index) {
               final lessons = _getDigitFilteredLessons();
               final lesson = lessons[index];
@@ -2209,58 +2213,73 @@ class _LessonContentState extends State<LessonContent>
 
   /// 构建词汇学习标签页
   Widget _buildVocabularyTab({ScrollController? scrollController}) {
-    return SingleChildScrollView(
-      controller: scrollController,
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Row(
+    final vocabularyList = widget.lesson.vocabulary;
+    
+    return Column(
+      children: [
+        // 固定头部
+        Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.visibility, color: AppColors.success, size: 24),
-              SizedBox(width: 8),
-              Text(
-                '词汇学习',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.black87,
+              const Row(
+                children: [
+                  Icon(Icons.visibility, color: AppColors.success, size: 24),
+                  SizedBox(width: 8),
+                  Text(
+                    '词汇学习',
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.black87,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: AppColors.successBackground,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: AppColors.success),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.volume_up, color: AppColors.success, size: 16),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text(
+                        '语音朗读功能：点击 🔊 按钮可以朗读单词和释义，帮助您学习正确发音',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: AppColors.success,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: AppColors.successBackground,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: AppColors.success),
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.volume_up, color: AppColors.success, size: 16),
-                const SizedBox(width: 8),
-                const Expanded(
-                  child: Text(
-                    '语音朗读功能：点击 🔊 按钮可以朗读单词和释义，帮助您学习正确发音',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: AppColors.success,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+        ),
+        // 优化后的列表
+        Expanded(
+          child: ListView.builder(
+            controller: scrollController,
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            itemCount: vocabularyList.length,
+            cacheExtent: 500, // 增加缓存范围
+            addAutomaticKeepAlives: false, // 减少内存占用
+            addRepaintBoundaries: true, // 优化重绘
+            physics: const BouncingScrollPhysics(), // 更流畅的滚动
+            itemBuilder: (context, index) {
+              return _buildVocabularyCard(vocabularyList[index], index);
+            },
           ),
-          const SizedBox(height: 24),
-          ...widget.lesson.vocabulary.asMap().entries.map((entry) {
-            final index = entry.key;
-            final vocab = entry.value;
-            return _buildVocabularyCard(vocab, index);
-          }).toList(),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -2371,58 +2390,73 @@ class _LessonContentState extends State<LessonContent>
 
   /// 构建重点句子标签页
   Widget _buildSentencesTab({ScrollController? scrollController}) {
-    return SingleChildScrollView(
-      controller: scrollController,
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Row(
+    final sentencesList = widget.lesson.sentences;
+    
+    return Column(
+      children: [
+        // 固定头部
+        Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.chat_bubble, color: Colors.purple, size: 24),
-              SizedBox(width: 8),
-              Text(
-                '重点句子解析',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.black87,
+              const Row(
+                children: [
+                  Icon(Icons.chat_bubble, color: Colors.purple, size: 24),
+                  SizedBox(width: 8),
+                  Text(
+                    '重点句子解析',
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.black87,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.purple[50],
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Colors.purple[200]!),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.volume_up, color: Colors.purple[600], size: 16),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text(
+                        '句子朗读功能：点击每个句子右侧的 🔊 按钮可以朗读英文句子，帮助您练习发音和语调',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Colors.purple,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.purple[50],
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: Colors.purple[200]!),
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.volume_up, color: Colors.purple[600], size: 16),
-                const SizedBox(width: 8),
-                const Expanded(
-                  child: Text(
-                    '句子朗读功能：点击每个句子右侧的 🔊 按钮可以朗读英文句子，帮助您练习发音和语调',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Colors.purple,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+        ),
+        // 优化后的列表
+        Expanded(
+          child: ListView.builder(
+            controller: scrollController,
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            itemCount: sentencesList.length,
+            cacheExtent: 500, // 增加缓存范围
+            addAutomaticKeepAlives: false, // 减少内存占用
+            addRepaintBoundaries: true, // 优化重绘
+            physics: const BouncingScrollPhysics(), // 更流畅的滚动
+            itemBuilder: (context, index) {
+              return _buildSentenceCard(sentencesList[index], index);
+            },
           ),
-          const SizedBox(height: 24),
-          ...widget.lesson.sentences.asMap().entries.map((entry) {
-            final index = entry.key;
-            final sentence = entry.value;
-            return _buildSentenceCard(sentence, index);
-          }).toList(),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
