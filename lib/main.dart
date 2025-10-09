@@ -773,18 +773,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               );
             },
           ),
-          ListTile(
-            leading: Icon(
-              Icons.sync_alt,
-              color: Colors.red[600],
-            ),
-            title: const Text('刷新界面Provider'),
-            subtitle: const Text('强制刷新课程列表和进度显示'),
-            onTap: () async {
-              Navigator.pop(context); // 关闭drawer
-              ProviderRefreshTool.showProviderStatusDialog(context);
-            },
-          ),
+          // Provider 刷新功能已移除（未使用）
         ],
       ),
     );
