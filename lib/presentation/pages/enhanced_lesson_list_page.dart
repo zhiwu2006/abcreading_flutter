@@ -66,13 +66,11 @@ class _EnhancedLessonListPageState extends State<EnhancedLessonListPage>
       final lessons = await _lessonManager.getLessons();
       setState(() {
         _lessons = lessons;
-        _errorMessage = '';
       });
+      clearError(); // 使用 Mixin 方法
     } catch (e) {
       print('❌ 加载课程失败: $e');
-      setState(() {
-        _errorMessage = '加载课程失败: $e';
-      });
+      setError('加载课程失败: $e'); // 使用 Mixin 方法
     }
   }
 
@@ -274,41 +272,6 @@ class _EnhancedLessonListPageState extends State<EnhancedLessonListPage>
 
   /// 构建课程列表
   Widget _buildLessonList() {
-    if (_lessons.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.book_outlined,
-              size: 64,
-              color: Colors.grey[400],
-            ),
-            const SizedBox(height: 16),
-            Text(
-              '暂无课程数据',
-              style: TextStyle(
-                fontSize: 18,
-                color: Colors.grey[600],
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              '请检查网络连接或联系管理员',
-              style: TextStyle(
-                color: Colors.grey[500],
-              ),
-            ),
-            const SizedBox(height: 24),
-            ElevatedButton(
-              onPressed: _refreshData,
-              child: const Text('刷新'),
-            ),
-          ],
-        ),
-      );
-    }
-
     return RefreshIndicator(
       onRefresh: _refreshData,
       child: ListView.builder(
