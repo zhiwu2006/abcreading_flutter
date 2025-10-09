@@ -44,11 +44,18 @@ class EnhancedDictionaryService {
   }
 
   /// 查询英英（Free Dictionary API）
+  /// 🚀 性能优化：添加 3 秒超时，避免网络请求过慢
   static Future<DictionaryResult?> _lookupOnline(String word) async {
     try {
       final url =
           Uri.parse('https://api.dictionaryapi.dev/api/v2/entries/en/$word');
-      final response = await http.get(url);
+      final response = await http.get(url).timeout(
+        const Duration(seconds: 3), // 3秒超时
+        onTimeout: () {
+          print('⏱️ Dictionary API timeout for: $word');
+          throw Exception('Request timeout');
+        },
+      );
 
       if (response.statusCode == 200) {
         final List<dynamic> data = json.decode(response.body);

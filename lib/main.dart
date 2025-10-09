@@ -2873,6 +2873,8 @@ class _LessonContentState extends State<LessonContent>
   /// 3. 找到则显示释义弹窗 (包含朗读功能)
   /// 4. 都没找到则显示在线查词选项对话框
   ///
+  /// 🚀 性能优化：添加即时加载指示器，避免用户感觉延迟
+  ///
   /// 搜索关键词: SEARCH, 单词释义, _showWordMeaning, 离线字典
   Future<void> _showWordMeaning(
       BuildContext context, String cleanWord, String originalWord) async {
@@ -2920,6 +2922,7 @@ class _LessonContentState extends State<LessonContent>
             ),
             content: Container(
               constraints: const BoxConstraints(maxWidth: 300),
+              padding: const EdgeInsets.symmetric(vertical: 8),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -2993,13 +2996,55 @@ class _LessonContentState extends State<LessonContent>
       );
       _isShowingWordDialog = false;
     } else {
+      // 🚀 性能优化：立即显示加载指示器，避免用户感觉卡顿
+      _isShowingWordDialog = true;
+      
+      // 显示加载对话框
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (BuildContext context) {
+          return AlertDialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const CircularProgressIndicator(),
+                const SizedBox(height: 16),
+                Text(
+                  '查询中 "$originalWord"',
+                  style: const TextStyle(fontSize: 16),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  '正在查询词典...',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Colors.grey[600],
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ),
+          );
+        },
+      );
+      
       // 如果没有找到课程词汇释义，尝试查询离线字典
       try {
         final dictionaryEntry =
-            await EnhancedDictionaryService.lookupWord(cleanWord);
+            await EnhancedDictionaryService.lookupWord(cleanWord).timeout(
+          const Duration(seconds: 5), // 添加超时保护
+          onTimeout: () => null,
+        );
+
+        // 关闭加载对话框
+        Navigator.of(context).pop();
 
         if (dictionaryEntry != null) {
-
           // 显示离线字典释义
           await _showDictionaryMeaning(context, dictionaryEntry, originalWord);
         } else {
@@ -3007,7 +3052,18 @@ class _LessonContentState extends State<LessonContent>
           await _showGeminiQueryOption(context, cleanWord, originalWord);
         }
       } catch (e) {
-        // 出错直接返回
+        // 关闭加载对话框
+        if (Navigator.canPop(context)) {
+          Navigator.of(context).pop();
+        }
+        // 出错显示提示
+        AppSnackBar.showError(
+          context,
+          '查询失败，请检查网络连接',
+          duration: const Duration(seconds: 2),
+        );
+      } finally {
+        _isShowingWordDialog = false;
       }
     }
   }
