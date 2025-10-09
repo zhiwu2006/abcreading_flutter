@@ -10,11 +10,13 @@ import '../themes/app_colors.dart';
 class SearchResultsPage extends StatelessWidget {
   final String query;
   final List<SearchResult> results;
+  final String? message; // 可选的提示消息
 
   const SearchResultsPage({
     super.key,
     required this.query,
     required this.results,
+    this.message,
   });
 
   @override
