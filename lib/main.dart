@@ -10,11 +10,13 @@ import 'providers/app_provider.dart';
 import 'services/tts_service.dart';
 import 'presentation/modules/lesson_editor/lesson_editor_module.dart';
 import 'services/enhanced_dictionary_service.dart';
+import 'services/gemini_service.dart';
+import 'presentation/widgets/gemini_word_dialog.dart';
+import 'presentation/widgets/gemini_settings_widget.dart';
+import 'presentation/widgets/word_definition_tabbed_dialog.dart';
 import 'core/config/supabase_config.dart';
 import 'presentation/pages/supabase_config_page.dart';
 import 'presentation/pages/lesson_source_page.dart';
-import 'presentation/pages/enhanced_lesson_list_page.dart';
-import 'presentation/pages/auto_refresh_lesson_list_page.dart';
 import 'utils/cache_debug_tool.dart';
 import 'utils/provider_refresh_tool.dart';
 import 'presentation/pages/test_page.dart';
@@ -167,6 +169,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   final SyncProgressService _progressService = SyncProgressService();
   bool _isLoadingProgress = true;
   bool _showChrome = true; // 控制"第几课"标题栏与Tab栏显示
+  // 课程列表滚动控制（用于数字导航）
+  final ScrollController _lessonListScrollController = ScrollController();
+  static const double _lessonTileEstimatedHeight = 72.0;
+  String? _filterDigit; // 课程编号首位数字过滤
 
   @override
   void initState() {
@@ -179,6 +185,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _ttsService.stop();
+    _lessonListScrollController.dispose();
     super.dispose();
   }
 
@@ -534,15 +541,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   },
                 ),
                 const SizedBox(height: 16),
+                // Gemini AI 设置
+                const GeminiSettingsWidget(),
+                const SizedBox(height: 16),
                 _buildProgressInfo(),
                 const SizedBox(height: 16),
                 _buildLessonList(),
-                const SizedBox(height: 16),
-                _buildEnhancedLessonListSection(),
-                const SizedBox(height: 16),
-                _buildAutoRefreshLessonListSection(),
-                const SizedBox(height: 16),
-                _buildCacheDebugSection(),
                 const SizedBox(height: 16),
                 _buildLessonSourceSection(),
                 const SizedBox(height: 16),
@@ -605,29 +609,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               ],
             ),
           ),
-          const Divider(height: 1),
-          ListTile(
-            leading: Icon(
-              Icons.list_alt,
-              color: Colors.teal[600],
-            ),
-            title: const Text('查看课程列表'),
-            subtitle: const Text(
-              '自动加载最新的Supabase课程数据',
-              style: TextStyle(
-                fontSize: 12,
-              ),
-            ),
-            onTap: () async {
-              Navigator.pop(context); // 关闭drawer
-              await Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const EnhancedLessonListPage(),
-                ),
-              );
-            },
-          ),
+          // 已精简：功能内联到课程列表刷新
         ],
       ),
     );
@@ -683,29 +665,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               ],
             ),
           ),
-          const Divider(height: 1),
-          ListTile(
-            leading: Icon(
-              Icons.refresh,
-              color: Colors.orange[600],
-            ),
-            title: const Text('自动刷新课程列表'),
-            subtitle: const Text(
-              '自动检测并刷新同步后的课程数据',
-              style: TextStyle(
-                fontSize: 12,
-              ),
-            ),
-            onTap: () async {
-              Navigator.pop(context); // 关闭drawer
-              await Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const AutoRefreshLessonListPage(),
-                ),
-              );
-            },
-          ),
+          // 已精简：仅保留正式用户项
         ],
       ),
     );
@@ -1115,89 +1075,167 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         children: [
           Padding(
             padding: const EdgeInsets.all(16),
-            child: Row(
+            child: Wrap(
+              spacing: 12,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: Colors.green[100],
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Icon(
-                    Icons.list,
-                    color: Colors.green[600],
-                    size: 16,
+                GestureDetector(
+                  onTap: _showDigitNavigator,
+                  child: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: Colors.green[100],
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Icon(
+                      Icons.list,
+                      color: Colors.green[600],
+                      size: 16,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 12),
-                const Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '课程列表',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.black87,
+                const SizedBox(
+                  width: 180,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '课程列表',
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.black87,
+                        ),
                       ),
-                    ),
-                    Text(
-                      '选择要学习的课程',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.black54,
+                      Text(
+                        '选择要学习的课程',
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Colors.black54,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
+                if (_filterDigit != null)
+                  InputChip(
+                    label: Text('前缀: ${_filterDigit!}'),
+                    visualDensity: const VisualDensity(horizontal: -3, vertical: -3),
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    onDeleted: () {
+                      setState(() => _filterDigit = null);
+                    },
+                  ),
               ],
             ),
           ),
           const Divider(height: 1),
-          ...defaultLessons.asMap().entries.map((entry) {
-            final index = entry.key;
-            final lesson = entry.value;
-            final isSelected = index == currentLessonIndex;
+          ListView.builder(
+            controller: _lessonListScrollController,
+            shrinkWrap: true,
+            physics: const ClampingScrollPhysics(),
+            itemCount: _getDigitFilteredLessons().length,
+            itemBuilder: (context, index) {
+              final lessons = _getDigitFilteredLessons();
+              final lesson = lessons[index];
+              final originalIndex = defaultLessons.indexOf(lesson);
+              final isSelected = originalIndex == currentLessonIndex;
 
-            return ListTile(
-              leading: CircleAvatar(
-                backgroundColor: isSelected ? Colors.blue : Colors.grey[300],
-                child: Text(
-                  '${lesson.lesson}',
-                  style: TextStyle(
-                    color: isSelected ? Colors.white : Colors.grey[600],
-                    fontWeight: FontWeight.bold,
+              return ListTile(
+                leading: CircleAvatar(
+                  backgroundColor: isSelected ? Colors.blue : Colors.grey[300],
+                  child: Text(
+                    '${lesson.lesson}',
+                    style: TextStyle(
+                      color: isSelected ? Colors.white : Colors.grey[600],
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
-              ),
-              title: Text(
-                lesson.title,
-                style: TextStyle(
-                  fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                  color: isSelected ? Colors.blue : Colors.black87,
+                title: Text(
+                  lesson.title,
+                  style: TextStyle(
+                    fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                    color: isSelected ? Colors.blue : Colors.black87,
+                  ),
                 ),
-              ),
-              subtitle: Text(
-                '${lesson.vocabulary.length}个生词 • ${lesson.questions.length}道练习题',
-                style: TextStyle(
-                  color: Colors.grey[600],
-                  fontSize: 12,
+                subtitle: Text(
+                  '${lesson.vocabulary.length}个生词 • ${lesson.questions.length}道练习题',
+                  style: TextStyle(
+                    color: Colors.grey[600],
+                    fontSize: 12,
+                  ),
                 ),
-              ),
-              selected: isSelected,
-              selectedTileColor: Colors.blue[50],
-              onTap: () {
-                setState(() {
-                  currentLessonIndex = index;
-                });
-                _saveProgress(); // 保存进度
-                Navigator.pop(context);
-              },
-            );
-          }).toList(),
+                selected: isSelected,
+                selectedTileColor: Colors.blue[50],
+                onTap: () {
+                  setState(() {
+                    currentLessonIndex = originalIndex;
+                  });
+                  _saveProgress();
+                  Navigator.pop(context);
+                },
+              );
+            },
+          ),
         ],
       ),
     );
+  }
+
+  /// 显示按课号首位数字导航（例如 3044 → 3）
+  void _showDigitNavigator() {
+    final digitsSet = <String>{};
+    for (final l in defaultLessons) {
+      final s = l.lesson.toString();
+      if (s.isNotEmpty) digitsSet.add(s[0]);
+    }
+    final digits = digitsSet.toList()..sort();
+
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (_) {
+        return Padding(
+          padding: const EdgeInsets.all(16),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              ActionChip(
+                label: const Text('全部'),
+                onPressed: () {
+                  Navigator.pop(context);
+                  setState(() => _filterDigit = null);
+                },
+              ),
+              ...digits
+                .map((d) => ActionChip(
+                      label: Text(d),
+                      onPressed: () {
+                        Navigator.pop(context);
+                        setState(() => _filterDigit = d);
+                      },
+                    ))
+              ,
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  List<Lesson> _getDigitFilteredLessons() {
+    if (_filterDigit == null || _filterDigit!.isEmpty) return defaultLessons;
+    return defaultLessons
+        .where((l) => l.lesson.toString().startsWith(_filterDigit!))
+        .toList();
   }
 
   Widget _buildLessonSelector() {
@@ -3011,7 +3049,8 @@ class _LessonContentState extends State<LessonContent>
           await _showDictionaryMeaning(context, dictionaryEntry, originalWord);
         } else {
           //print('❌ No dictionary entry found for: $cleanWord');
-          // 不再显示在线查词选项，直接返回
+          // 显示 Gemini AI 查询选项
+          await _showGeminiQueryOption(context, cleanWord, originalWord);
         }
       } catch (e) {
         //print('❌ Dictionary lookup error: $e');
@@ -3022,20 +3061,32 @@ class _LessonContentState extends State<LessonContent>
 
   
 
-  /// 🔍 DICTIONARY: 显示离线字典释义弹窗
+  /// 🔍 DICTIONARY: 显示离线字典释义弹窗（带 Gemini 选项卡）
   ///
   /// 功能：显示从 ECDICT 离线字典查询到的单词释义
   /// 包含音标、中文释义、朗读功能等完整信息
+  /// 支持切换到 Gemini AI 查询
   ///
   /// 搜索关键词: DICTIONARY, 离线字典, _showDictionaryMeaning
   Future<void> _showDictionaryMeaning(
       BuildContext context, DictionaryResult entry, String originalWord) async {
-    //print('🎨 Showing dictionary meaning dialog:');
-    //print('  Word: ${entry.word}');
-    //print('  Primary meaning: ${entry.primaryMeaning}');
-    //print('  Meanings length: ${entry.meanings.length}');
-    //print('  Meanings: ${entry.meanings}');
+    _isShowingWordDialog = true;
+    await showDialog(
+      context: context,
+      builder: (BuildContext context) {
+        return WordDefinitionTabbedDialog(
+          word: entry.word,
+          dictionaryResult: entry,
+          ttsService: widget.ttsService,
+        );
+      },
+    );
+    _isShowingWordDialog = false;
+  }
 
+  /// 旧的单独字典对话框（保留作为备用）
+  Future<void> _showDictionaryMeaningOld(
+      BuildContext context, DictionaryResult entry, String originalWord) async {
     _isShowingWordDialog = true;
     await showDialog(
       context: context,
@@ -3324,6 +3375,205 @@ class _LessonContentState extends State<LessonContent>
       },
     );
     _isShowingWordDialog = false;
+  }
+
+  /// 🤖 GEMINI: 显示 Gemini AI 查询选项
+  ///
+  /// 功能：当没有找到课程词汇和离线字典时，提供 Gemini AI 查询选项
+  ///
+  /// 搜索关键词: GEMINI, AI查询, _showGeminiQueryOption
+  Future<void> _showGeminiQueryOption(
+      BuildContext context, String cleanWord, String originalWord) async {
+    if (_isShowingWordDialog) return;
+    
+    _isShowingWordDialog = true;
+    await showDialog(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          title: Row(
+            children: [
+              Icon(Icons.psychology, color: Colors.blue[600], size: 20),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '未找到释义',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.blue[800],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '单词 "$originalWord" 在课程词汇和离线字典中都没有找到释义。',
+                style: const TextStyle(fontSize: 14),
+              ),
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.blue[50],
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Colors.blue[200]!),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(Icons.psychology, color: Colors.blue[700], size: 16),
+                        const SizedBox(width: 8),
+                        Text(
+                          '使用 Gemini AI 查询',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: Colors.blue[700],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      '通过 Google AI Studio 的 Gemini API 获取详细的单词释义，包括发音、定义、例句和词源信息。',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.blue[700],
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('取消'),
+            ),
+            ElevatedButton.icon(
+              onPressed: () async {
+                Navigator.of(context).pop();
+                await _queryGeminiWord(context, cleanWord, originalWord);
+              },
+              icon: const Icon(Icons.psychology, size: 16),
+              label: const Text('AI 查询'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.blue,
+                foregroundColor: Colors.white,
+              ),
+            ),
+          ],
+        );
+      },
+    );
+    _isShowingWordDialog = false;
+  }
+
+  /// 🤖 GEMINI: 查询 Gemini AI 单词释义
+  ///
+  /// 功能：调用 Gemini API 查询单词释义并显示结果
+  ///
+  /// 搜索关键词: GEMINI, AI查询, _queryGeminiWord
+  Future<void> _queryGeminiWord(
+      BuildContext context, String cleanWord, String originalWord) async {
+    if (_isShowingWordDialog) return;
+    
+    final geminiService = GeminiService();
+    
+    // 检查是否已配置 API Key
+    final hasApiKey = await geminiService.hasApiKey();
+    if (!hasApiKey) {
+      _showSnackBar('请先在设置中配置 Gemini API Key', isError: true);
+      return;
+    }
+
+    _isShowingWordDialog = true;
+    
+    // 显示加载对话框
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const CircularProgressIndicator(),
+              const SizedBox(height: 16),
+              Text(
+                '正在查询 "$originalWord"...',
+                style: const TextStyle(fontSize: 16),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                '通过 Gemini AI 获取详细释义',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Colors.grey[600],
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+        );
+      },
+    );
+
+    try {
+      // 调用 Gemini API
+      final definition = await geminiService.queryWord(cleanWord);
+      
+      // 关闭加载对话框
+      Navigator.of(context).pop();
+      
+      // 显示结果
+      await showDialog(
+        context: context,
+        builder: (BuildContext context) {
+          return GeminiWordDialog(
+            definition: definition,
+            ttsService: widget.ttsService,
+          );
+        },
+      );
+      
+    } catch (e) {
+      // 关闭加载对话框
+      Navigator.of(context).pop();
+      
+      // 显示错误信息
+      _showSnackBar('查询失败: $e', isError: true);
+    }
+    
+    _isShowingWordDialog = false;
+  }
+
+  /// 显示提示消息
+  void _showSnackBar(String message, {bool isError = false}) {
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: isError ? Colors.red : Colors.green,
+          duration: const Duration(seconds: 3),
+        ),
+      );
+    }
   }
 
   /// 打开在线词典
