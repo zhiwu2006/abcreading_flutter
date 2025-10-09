@@ -332,6 +332,11 @@ class _AutoRefreshLessonListPageState extends State<AutoRefreshLessonListPage> {
       child: ListView.builder(
         padding: const EdgeInsets.all(16),
         itemCount: _lessons.length,
+        // 性能优化
+        itemExtent: 120,
+        cacheExtent: 1000,
+        addAutomaticKeepAlives: false,
+        physics: const BouncingScrollPhysics(),
         itemBuilder: (context, index) {
           final lesson = _lessons[index];
           return _buildLessonCard(lesson, index);

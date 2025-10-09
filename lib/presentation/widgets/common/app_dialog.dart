@@ -243,6 +243,11 @@ class AppDialog {
           child: ListView.builder(
             shrinkWrap: true,
             itemCount: items.length,
+            // 性能优化
+            itemExtent: 56,
+            cacheExtent: 300,
+            addAutomaticKeepAlives: false,
+            physics: const BouncingScrollPhysics(),
             itemBuilder: (context, index) {
               final item = items[index];
               final isSelected = item == selectedItem;

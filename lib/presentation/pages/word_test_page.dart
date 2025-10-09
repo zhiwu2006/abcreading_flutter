@@ -1308,6 +1308,11 @@ class _WordTestPageState extends State<WordTestPage> {
                             Expanded(
                               child: ListView.builder(
                                 itemCount: _lessons.length,
+                                // 性能优化
+                                itemExtent: 48,
+                                cacheExtent: 500,
+                                addAutomaticKeepAlives: false,
+                                physics: const BouncingScrollPhysics(),
                                 itemBuilder: (context, index) {
                                   final lesson = _lessons[index];
                                   final isSelected =

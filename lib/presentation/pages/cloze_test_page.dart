@@ -767,6 +767,11 @@ class _ClozeTestPageState extends State<ClozeTestPage> {
                             Expanded(
                               child: ListView.builder(
                                 itemCount: defaultLessons.length,
+                                // 性能优化
+                                itemExtent: 48,
+                                cacheExtent: 500,
+                                addAutomaticKeepAlives: false,
+                                physics: const BouncingScrollPhysics(),
                                 itemBuilder: (context, index) {
                                   final lesson = defaultLessons[index];
                                   final isSelected =

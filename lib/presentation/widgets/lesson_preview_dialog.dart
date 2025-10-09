@@ -43,6 +43,11 @@ class LessonPreviewDialog extends StatelessWidget {
             Expanded(
               child: ListView.builder(
                 itemCount: lessons.length,
+                // 性能优化
+                itemExtent: 60,
+                cacheExtent: 400,
+                addAutomaticKeepAlives: false,
+                physics: const BouncingScrollPhysics(),
                 itemBuilder: (context, index) {
                   final lesson = lessons[index];
                   return Card(

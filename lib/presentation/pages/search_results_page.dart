@@ -154,6 +154,10 @@ class SearchResultsPage extends StatelessWidget {
           child: ListView.builder(
             padding: const EdgeInsets.all(16),
             itemCount: groupedResults.length,
+            // 性能优化
+            cacheExtent: 500,
+            addAutomaticKeepAlives: false,
+            physics: const BouncingScrollPhysics(),
             itemBuilder: (context, index) {
               final lessonIndex = groupedResults.keys.elementAt(index);
               final lesson = defaultLessons[lessonIndex];

@@ -523,6 +523,11 @@ class _LessonEditorPageState extends State<LessonEditorPage> {
           height: 300,
           child: ListView.builder(
             itemCount: lessons.length,
+            // 性能优化
+            itemExtent: 60,
+            cacheExtent: 300,
+            addAutomaticKeepAlives: false,
+            physics: const BouncingScrollPhysics(),
             itemBuilder: (context, index) {
               final lesson = lessons[index];
               return ListTile(
@@ -1440,6 +1445,11 @@ class _LessonEditorPageState extends State<LessonEditorPage> {
                             )
                           : ListView.builder(
                               itemCount: _localLessons.length,
+                              // 性能优化
+                              itemExtent: 80,
+                              cacheExtent: 1000,
+                              addAutomaticKeepAlives: false,
+                              physics: const BouncingScrollPhysics(),
                               itemBuilder: (context, index) {
                                 final lesson = _localLessons[index];
                                 final isSelected = _selectedLessonIds.contains(lesson.lesson);
