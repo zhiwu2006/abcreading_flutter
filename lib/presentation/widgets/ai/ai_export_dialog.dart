@@ -4,7 +4,6 @@ import '../../../models/lesson.dart';
 import '../../../services/ai/ai_content_exporter.dart';
 import '../../../services/gemini_service.dart';
 import '../common/app_snackbar.dart';
-import '../common/app_loading.dart';
 import '../../themes/app_colors.dart';
 
 /// AI 内容导出和分析对话框
