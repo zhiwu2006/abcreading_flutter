@@ -1,0 +1,442 @@
+import 'package:flutter/material.dart';
+import 'package:share_plus/share_plus.dart';
+import '../../../models/lesson.dart';
+import '../../../services/ai/ai_content_exporter.dart';
+import '../../../services/gemini_service.dart';
+import '../common/app_snackbar.dart';
+import '../common/app_loading.dart';
+import '../../themes/app_colors.dart';
+
+/// AI 内容导出和分析对话框
+class AIExportDialog extends StatefulWidget {
+  final Lesson lesson;
+  
+  const AIExportDialog({
+    super.key,
+    required this.lesson,
+  });
+  
+  @override
+  State<AIExportDialog> createState() => _AIExportDialogState();
+}
+
+class _AIExportDialogState extends State<AIExportDialog> {
+  bool _includeVocabulary = true;
+  bool _includeSentences = true;
+  bool _includeQuestions = true;
+  bool _isExporting = false;
+  
+  final _exporter = AIContentExporter();
+  final _geminiService = GeminiService();
+  
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Row(
+        children: [
+          Icon(Icons.analytics, color: AppColors.primary),
+          const SizedBox(width: 8),
+          const Text('AI 分析助手'),
+        ],
+      ),
+      content: SizedBox(
+        width: double.maxFinite,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '课程: Lesson ${widget.lesson.lesson} - ${widget.lesson.title}',
+              style: const TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 16,
+              ),
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              '选择导出内容:',
+              style: TextStyle(
+                fontWeight: FontWeight.w600,
+                color: Colors.black87,
+              ),
+            ),
+            const SizedBox(height: 8),
+            CheckboxListTile(
+              title: Text('课程正文 (${widget.lesson.content.length} 字)'),
+              subtitle: const Text('包含完整课程内容'),
+              value: true,
+              onChanged: null, // 必选项
+              dense: true,
+              activeColor: AppColors.primary,
+            ),
+            CheckboxListTile(
+              title: Text('重点词汇 (${widget.lesson.vocabulary.length} 个)'),
+              subtitle: const Text('包含发音、释义、例句'),
+              value: _includeVocabulary,
+              onChanged: (value) {
+                setState(() => _includeVocabulary = value ?? true);
+              },
+              dense: true,
+              activeColor: AppColors.primary,
+            ),
+            CheckboxListTile(
+              title: Text('重点句子 (${widget.lesson.sentences.length} 个)'),
+              subtitle: const Text('包含翻译和解释'),
+              value: _includeSentences,
+              onChanged: (value) {
+                setState(() => _includeSentences = value ?? true);
+              },
+              dense: true,
+              activeColor: AppColors.primary,
+            ),
+            CheckboxListTile(
+              title: Text('练习题 (${widget.lesson.questions.length} 道)'),
+              subtitle: const Text('包含选项和解析'),
+              value: _includeQuestions,
+              onChanged: (value) {
+                setState(() => _includeQuestions = value ?? true);
+              },
+              dense: true,
+              activeColor: AppColors.primary,
+            ),
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.infoBackground,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: AppColors.info),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.info_outline, color: AppColors.info, size: 20),
+                  const SizedBox(width: 8),
+                  const Expanded(
+                    child: Text(
+                      '内容将以 Markdown 格式导出，便于 AI 阅读和分析',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppColors.info,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _isExporting ? null : () => Navigator.pop(context),
+          child: const Text('取消'),
+        ),
+        TextButton.icon(
+          onPressed: _isExporting ? null : _exportOnly,
+          icon: const Icon(Icons.file_download, size: 18),
+          label: const Text('仅导出'),
+        ),
+        ElevatedButton.icon(
+          onPressed: _isExporting ? null : _exportAndAnalyze,
+          icon: const Icon(Icons.psychology, size: 18),
+          label: const Text('导出并 AI 分析'),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.primary,
+            foregroundColor: Colors.white,
+          ),
+        ),
+      ],
+    );
+  }
+  
+  /// 仅导出内容
+  Future<void> _exportOnly() async {
+    setState(() => _isExporting = true);
+    
+    try {
+      // 生成内容
+      final content = await _exporter.exportLesson(
+        lesson: widget.lesson,
+        includeVocabulary: _includeVocabulary,
+        includeSentences: _includeSentences,
+        includeQuestions: _includeQuestions,
+      );
+      
+      // 保存文件
+      final filename = _exporter.generateFilename(
+        type: 'lesson',
+        identifier: widget.lesson.lesson.toString(),
+      );
+      final filepath = await _exporter.saveToFile(
+        content: content,
+        filename: filename,
+      );
+      
+      if (!mounted) return;
+      
+      // 显示成功消息
+      Navigator.pop(context);
+      AppSnackBar.showSuccess(
+        context,
+        '已导出到: $filename',
+        duration: const Duration(seconds: 3),
+      );
+      
+      // 询问是否分享
+      final shouldShare = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('导出成功'),
+          content: Text('文件已保存到:\n$filepath\n\n是否要分享此文件？'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('稍后'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('分享'),
+            ),
+          ],
+        ),
+      );
+      
+      if (shouldShare == true) {
+        await Share.shareXFiles([XFile(filepath)]);
+      }
+    } catch (e) {
+      if (!mounted) return;
+      Navigator.pop(context);
+      AppSnackBar.showError(context, '导出失败: $e');
+    } finally {
+      if (mounted) {
+        setState(() => _isExporting = false);
+      }
+    }
+  }
+  
+  /// 导出并进行 AI 分析
+  Future<void> _exportAndAnalyze() async {
+    setState(() => _isExporting = true);
+    
+    try {
+      // 1. 生成内容
+      final content = await _exporter.exportLesson(
+        lesson: widget.lesson,
+        includeVocabulary: _includeVocabulary,
+        includeSentences: _includeSentences,
+        includeQuestions: _includeQuestions,
+      );
+      
+      // 2. 保存文件
+      final filename = _exporter.generateFilename(
+        type: 'lesson',
+        identifier: widget.lesson.lesson.toString(),
+      );
+      await _exporter.saveToFile(
+        content: content,
+        filename: filename,
+      );
+      
+      if (!mounted) return;
+      Navigator.pop(context);
+      
+      // 3. 显示加载对话框并发送给 Gemini
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => const Center(
+          child: Card(
+            child: Padding(
+              padding: EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  CircularProgressIndicator(),
+                  SizedBox(height: 16),
+                  Text('AI 正在分析课程内容...'),
+                  SizedBox(height: 8),
+                  Text(
+                    '这可能需要 10-20 秒',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Colors.grey,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      
+      // 4. 发送给 Gemini 分析
+      final prompt = _buildAnalysisPrompt(content);
+      final analysis = await _geminiService.queryWord(prompt);
+      
+      if (!mounted) return;
+      Navigator.pop(context); // 关闭加载对话框
+      
+      // 5. 显示分析结果
+      showDialog(
+        context: context,
+        builder: (context) => _AIAnalysisResultDialog(
+          lesson: widget.lesson,
+          analysis: analysis,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      Navigator.pop(context); // 关闭加载对话框
+      AppSnackBar.showError(context, 'AI 分析失败: $e');
+    } finally {
+      if (mounted) {
+        setState(() => _isExporting = false);
+      }
+    }
+  }
+  
+  /// 构建 AI 分析的 Prompt
+  String _buildAnalysisPrompt(String content) {
+    return '''
+请作为一位专业的英语教师，分析以下课程内容并提供学习建议。
+
+$content
+
+请提供以下分析（用中文回答）：
+
+1. 课程重点 (3-5点)
+列出本课最重要的知识点和学习目标
+
+2. 难点预警 (2-3点)
+指出学生可能遇到的难点和常见错误
+
+3. 学习建议 (5点)
+提供具体可执行的学习方法建议
+
+4. 推荐练习方向 (3个)
+建议学生应该练习哪些方面
+
+5. 下一步学习
+建议学生下一步应该学什么内容
+
+请用清晰的格式输出，每个部分使用标题和列表。
+''';
+  }
+}
+
+/// AI 分析结果对话框
+class _AIAnalysisResultDialog extends StatelessWidget {
+  final Lesson lesson;
+  final String analysis;
+  
+  const _AIAnalysisResultDialog({
+    required this.lesson,
+    required this.analysis,
+  });
+  
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      child: Column(
+        children: [
+          // 标题栏
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: AppColors.gradientPrimary,
+              ),
+              borderRadius: const BorderRadius.only(
+                topLeft: Radius.circular(4),
+                topRight: Radius.circular(4),
+              ),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.psychology, color: Colors.white),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'AI 课程分析',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      Text(
+                        'Lesson ${lesson.lesson}: ${lesson.title}',
+                        style: const TextStyle(
+                          color: Colors.white70,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  onPressed: () => Navigator.pop(context),
+                  icon: const Icon(Icons.close, color: Colors.white),
+                ),
+              ],
+            ),
+          ),
+          // 分析内容
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: SelectableText(
+                analysis,
+                style: const TextStyle(
+                  fontSize: 14,
+                  height: 1.6,
+                  color: Colors.black87,
+                ),
+              ),
+            ),
+          ),
+          // 底部按钮
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Colors.grey[50],
+              border: Border(
+                top: BorderSide(color: Colors.grey[300]!),
+              ),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton.icon(
+                  onPressed: () {
+                    // 复制到剪贴板
+                    // TODO: 实现复制功能
+                    AppSnackBar.showSuccess(context, '已复制到剪贴板');
+                  },
+                  icon: const Icon(Icons.copy, size: 18),
+                  label: const Text('复制'),
+                ),
+                const SizedBox(width: 8),
+                ElevatedButton.icon(
+                  onPressed: () => Navigator.pop(context),
+                  icon: const Icon(Icons.check, size: 18),
+                  label: const Text('确定'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: Colors.white,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+

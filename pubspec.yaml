@@ -57,6 +57,9 @@ dependencies:
   http: ^1.1.0
   flutter_dotenv: ^6.0.0
   logger: ^2.6.2
+  
+  # 国际化和日期格式化
+  intl: ^0.20.2
 
 dev_dependencies:
   flutter_test:
