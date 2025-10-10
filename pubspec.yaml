@@ -60,6 +60,9 @@ dependencies:
   
   # 国际化和日期格式化
   intl: ^0.20.2
+  
+  # Markdown 渲染
+  flutter_markdown: ^0.7.4+1
 
 dev_dependencies:
   flutter_test:

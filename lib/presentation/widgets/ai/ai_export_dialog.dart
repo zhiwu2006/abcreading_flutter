@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../../models/lesson.dart';
 import '../../../services/ai/ai_content_exporter.dart';
@@ -502,14 +503,74 @@ class _AIAnalysisResultDialog extends StatelessWidget {
           ),
           // 分析内容
           Expanded(
-            child: SingleChildScrollView(
+            child: Markdown(
+              data: analysis,
+              selectable: true,
               padding: const EdgeInsets.all(16),
-              child: SelectableText(
-                analysis,
-                style: const TextStyle(
-                  fontSize: 14,
-                  height: 1.6,
+              styleSheet: MarkdownStyleSheet(
+                h1: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
                   color: Colors.black87,
+                  height: 1.5,
+                ),
+                h2: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.black87,
+                  height: 1.5,
+                ),
+                h3: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.black87,
+                  height: 1.5,
+                ),
+                p: const TextStyle(
+                  fontSize: 14,
+                  height: 1.8,
+                  color: Colors.black87,
+                ),
+                listBullet: TextStyle(
+                  fontSize: 14,
+                  color: AppColors.primary,
+                  fontWeight: FontWeight.bold,
+                ),
+                listIndent: 24,
+                blockSpacing: 12,
+                strong: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.primary,
+                ),
+                em: const TextStyle(
+                  fontStyle: FontStyle.italic,
+                  color: Colors.black87,
+                ),
+                code: TextStyle(
+                  fontSize: 13,
+                  backgroundColor: Colors.grey[100],
+                  color: AppColors.primary,
+                  fontFamily: 'monospace',
+                ),
+                codeblockDecoration: BoxDecoration(
+                  color: Colors.grey[50],
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Colors.grey[300]!),
+                ),
+                blockquote: TextStyle(
+                  fontSize: 14,
+                  color: Colors.grey[700],
+                  fontStyle: FontStyle.italic,
+                ),
+                blockquoteDecoration: BoxDecoration(
+                  color: Colors.blue[50],
+                  borderRadius: BorderRadius.circular(4),
+                  border: Border(
+                    left: BorderSide(
+                      color: AppColors.primary,
+                      width: 4,
+                    ),
+                  ),
                 ),
               ),
             ),
