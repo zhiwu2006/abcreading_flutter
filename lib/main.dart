@@ -16,6 +16,7 @@ import 'presentation/widgets/gemini_word_dialog.dart';
 import 'presentation/widgets/gemini_settings_widget.dart';
 import 'presentation/widgets/word_definition_tabbed_dialog.dart';
 import 'presentation/widgets/ai/ai_export_dialog.dart';
+import 'presentation/widgets/common/draggable_floating_button.dart';
 import 'core/config/supabase_config.dart';
 import 'presentation/pages/supabase_config_page.dart';
 import 'presentation/pages/lesson_source_page.dart';
@@ -1589,18 +1590,14 @@ class _LessonContentState extends State<LessonContent>
                   ],
                 ),
               ),
-              // AI 分析按钮 - 所有标签页都显示
-              Positioned(
-                right: 12,
-                top: 12,
-                child: FloatingActionButton(
-                  mini: true,
-                  onPressed: _showAIAnalysis,
-                  backgroundColor: AppColors.primary.withValues(alpha: 0.9),
-                  foregroundColor: Colors.white,
-                  tooltip: 'AI 智能分析',
-                  child: const Icon(Icons.psychology),
-                ),
+              // AI 分析按钮 - 可拖动的悬浮按钮
+              DraggableFloatingButton(
+                onPressed: _showAIAnalysis,
+                icon: Icons.psychology,
+                backgroundColor: AppColors.primary.withValues(alpha: 0.9),
+                foregroundColor: Colors.white,
+                tooltip: 'AI 智能分析（可拖动）',
+                positionKey: 'ai_analysis_button',
               ),
               // 全屏阅读按钮 - 仅在阅读页显示
               if (_tabController.index == 0)
