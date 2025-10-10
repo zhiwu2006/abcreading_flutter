@@ -219,9 +219,14 @@ class _AIExportDialogState extends State<AIExportDialog> {
     setState(() => _isExporting = true);
     
     BuildContext? loadingDialogContext;
+    BuildContext? navigatorContext;
     
     try {
-      // 1. 生成内容
+      // 1. 保存导航器的 context（用于后续显示结果对话框）
+      navigatorContext = Navigator.of(context, rootNavigator: true).context;
+      print('📍 保存 Navigator Context: ${navigatorContext.mounted}');
+      
+      // 2. 生成内容
       final content = await _exporter.exportLesson(
         lesson: widget.lesson,
         includeVocabulary: _includeVocabulary,
@@ -229,7 +234,7 @@ class _AIExportDialogState extends State<AIExportDialog> {
         includeQuestions: _includeQuestions,
       );
       
-      // 2. 保存文件
+      // 3. 保存文件
       final filename = _exporter.generateFilename(
         type: 'lesson',
         identifier: widget.lesson.lesson.toString(),
@@ -241,17 +246,23 @@ class _AIExportDialogState extends State<AIExportDialog> {
       
       if (!mounted) return;
       
-      // 关闭导出选项对话框
+      // 4. 关闭导出选项对话框
       Navigator.pop(context);
+      print('✅ 导出选项对话框已关闭');
       
       // 等待一帧，确保对话框完全关闭
       await Future.delayed(const Duration(milliseconds: 100));
       
-      if (!mounted) return;
+      // 5. 显示加载对话框（使用 navigatorContext）
+      print('🔍 准备显示加载对话框，navigatorContext 状态: ${navigatorContext?.mounted}');
       
-      // 3. 显示加载对话框并发送给 Gemini
+      if (navigatorContext == null || !navigatorContext!.mounted) {
+        print('❌ Navigator Context 无效，无法显示加载对话框');
+        return;
+      }
+      
       showDialog(
-        context: context,
+        context: navigatorContext!,
         barrierDismissible: false,
         builder: (dialogContext) {
           loadingDialogContext = dialogContext;
@@ -295,7 +306,7 @@ class _AIExportDialogState extends State<AIExportDialog> {
       // 等待一帧，确保对话框完全显示
       await Future.delayed(const Duration(milliseconds: 100));
       
-      // 4. 发送给 Gemini 分析（使用 2.5 Pro 模型以获得更好的分析质量）
+      // 6. 发送给 Gemini 分析（使用 2.5 Pro 模型以获得更好的分析质量）
       final prompt = _buildAnalysisPrompt(content);
       print('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
       print('🧠 开始 AI 分析');
@@ -314,7 +325,7 @@ class _AIExportDialogState extends State<AIExportDialog> {
       print('📝 结果长度: ${analysis.length} 字符');
       print('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
       
-      // 5. 关闭加载对话框
+      // 7. 关闭加载对话框
       print('🔄 准备关闭加载对话框');
       if (loadingDialogContext != null && loadingDialogContext!.mounted) {
         print('✅ loadingDialogContext 有效，开始关闭');
@@ -328,23 +339,20 @@ class _AIExportDialogState extends State<AIExportDialog> {
       // 等待一帧，确保加载对话框完全关闭
       await Future.delayed(const Duration(milliseconds: 200));
       
-      print('🔍 检查 mounted 状态: $mounted');
-      if (!mounted) {
-        print('❌ Widget 已 unmounted，无法显示结果');
-        return;
-      }
+      print('🔍 检查 widget mounted 状态: $mounted');
       
-      print('🔍 检查 context 有效性');
-      if (!context.mounted) {
-        print('❌ Context 已 unmounted，无法显示结果');
-        return;
-      }
-      
-      // 6. 显示分析结果
+      // 8. 显示分析结果（使用 navigatorContext 而不是 widget context）
       print('✅ 准备显示分析结果对话框');
+      print('🔍 navigatorContext 状态: ${navigatorContext?.mounted}');
+      
+      if (navigatorContext == null || !navigatorContext!.mounted) {
+        print('❌ Navigator Context 无效，无法显示结果');
+        return;
+      }
+      
       try {
         showDialog(
-          context: context,
+          context: navigatorContext!,
           builder: (context) => _AIAnalysisResultDialog(
             lesson: widget.lesson,
             analysis: analysis,
@@ -371,9 +379,7 @@ class _AIExportDialogState extends State<AIExportDialog> {
         }
       }
       
-      if (!mounted) return;
-      
-      // 显示错误信息
+      // 显示错误信息（使用 navigatorContext 如果可用）
       String errorMessage = 'AI 分析失败';
       if (e.toString().contains('API Key')) {
         errorMessage = '请先在设置中配置 Gemini API Key';
@@ -387,7 +393,16 @@ class _AIExportDialogState extends State<AIExportDialog> {
         errorMessage = 'AI 分析失败: ${e.toString()}';
       }
       
-      AppSnackBar.showError(context, errorMessage);
+      // 优先使用 navigatorContext，如果不可用则尝试 widget context
+      if (navigatorContext != null && navigatorContext!.mounted) {
+        print('✅ 使用 navigatorContext 显示错误');
+        AppSnackBar.showError(navigatorContext!, errorMessage);
+      } else if (mounted && context.mounted) {
+        print('✅ 使用 widget context 显示错误');
+        AppSnackBar.showError(context, errorMessage);
+      } else {
+        print('❌ 无可用的 Context 显示错误信息');
+      }
     } finally {
       if (mounted) {
         setState(() => _isExporting = false);
