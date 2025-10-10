@@ -315,21 +315,45 @@ class _AIExportDialogState extends State<AIExportDialog> {
       print('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
       
       // 5. 关闭加载对话框
+      print('🔄 准备关闭加载对话框');
       if (loadingDialogContext != null && loadingDialogContext!.mounted) {
+        print('✅ loadingDialogContext 有效，开始关闭');
         Navigator.of(loadingDialogContext!).pop();
+        print('✅ 加载对话框已关闭');
+      } else {
+        print('⚠️  loadingDialogContext 无效或未 mounted');
       }
       loadingDialogContext = null;
       
-      if (!mounted) return;
+      // 等待一帧，确保加载对话框完全关闭
+      await Future.delayed(const Duration(milliseconds: 200));
+      
+      print('🔍 检查 mounted 状态: $mounted');
+      if (!mounted) {
+        print('❌ Widget 已 unmounted，无法显示结果');
+        return;
+      }
+      
+      print('🔍 检查 context 有效性');
+      if (!context.mounted) {
+        print('❌ Context 已 unmounted，无法显示结果');
+        return;
+      }
       
       // 6. 显示分析结果
-      showDialog(
-        context: context,
-        builder: (context) => _AIAnalysisResultDialog(
-          lesson: widget.lesson,
-          analysis: analysis,
-        ),
-      );
+      print('✅ 准备显示分析结果对话框');
+      try {
+        showDialog(
+          context: context,
+          builder: (context) => _AIAnalysisResultDialog(
+            lesson: widget.lesson,
+            analysis: analysis,
+          ),
+        );
+        print('✅ 分析结果对话框已显示');
+      } catch (e) {
+        print('❌ 显示结果对话框失败: $e');
+      }
     } catch (e, stackTrace) {
       print('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
       print('❌ AI 分析错误');
