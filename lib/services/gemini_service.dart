@@ -82,19 +82,28 @@ class GeminiService {
   /// 
   /// [model] 可选参数，指定使用的模型。如果不指定，使用当前设置的模型
   Future<String> queryText(String prompt, {String? model, int retryCount = 0}) async {
+    print('📡 [GeminiService] queryText 开始 (重试次数: $retryCount)');
+    
     final apiKey = await _getApiKey();
     if (apiKey == null || apiKey.isEmpty) {
+      print('❌ [GeminiService] API Key 未配置');
       throw Exception('Gemini API Key 未配置，请在设置中配置 API Key');
     }
 
     // 使用指定的模型或获取当前选择的模型
     final useModel = model ?? await getModel();
+    print('🤖 [GeminiService] 使用模型: $useModel');
+    print('🔑 [GeminiService] API Key: ${apiKey.substring(0, 8)}...');
 
     final url = Uri.parse(
       '$_baseUrl/$useModel:generateContent?key=$apiKey'
     );
+    print('🌐 [GeminiService] 请求 URL: $_baseUrl/$useModel:generateContent');
 
     try {
+      print('⏱️  [GeminiService] 开始 HTTP 请求，超时设置: $_timeout');
+      final startTime = DateTime.now();
+      
       final response = await http.post(
         url,
         headers: {'Content-Type': 'application/json'},
@@ -133,34 +142,63 @@ class GeminiService {
         }),
       ).timeout(_timeout);
 
+      final duration = DateTime.now().difference(startTime);
+      print('⏱️  [GeminiService] HTTP 请求完成，耗时: ${duration.inSeconds} 秒');
+      print('📊 [GeminiService] 响应状态码: ${response.statusCode}');
+
       if (response.statusCode == 200) {
+        print('✅ [GeminiService] 开始解析响应');
         final data = jsonDecode(response.body);
+        print('📝 [GeminiService] JSON 解析成功');
         
         // 检查响应是否包含内容
         if (data['candidates'] == null || data['candidates'].isEmpty) {
+          print('❌ [GeminiService] 响应中没有 candidates');
+          print('📄 [GeminiService] 完整响应: ${response.body}');
           throw Exception('API 未返回有效内容');
         }
         
-        final text = data['candidates'][0]['content']['parts'][0]['text'];
+        print('✅ [GeminiService] 找到 ${data['candidates'].length} 个候选响应');
+        
+        final candidate = data['candidates'][0];
+        if (candidate['content'] == null || 
+            candidate['content']['parts'] == null || 
+            candidate['content']['parts'].isEmpty) {
+          print('❌ [GeminiService] 响应结构不完整');
+          print('📄 [GeminiService] 候选内容: $candidate');
+          throw Exception('API 响应结构不完整');
+        }
+        
+        final text = candidate['content']['parts'][0]['text'];
+        print('✅ [GeminiService] 成功提取文本，长度: ${text.length}');
         return text.trim();
         
       } else if (response.statusCode == 429 && retryCount < _maxRetries) {
         // API 限流，等待后重试
+        print('⚠️  [GeminiService] API 限流 (429)，等待重试...');
         await Future.delayed(Duration(seconds: 2 * (retryCount + 1)));
         return queryText(prompt, model: useModel, retryCount: retryCount + 1);
       } else {
+        print('❌ [GeminiService] API 请求失败');
+        print('📄 [GeminiService] 响应体: ${response.body}');
         throw Exception('API 请求失败: ${response.statusCode} - ${response.body}');
       }
-    } on SocketException {
+    } on SocketException catch (e) {
+      print('❌ [GeminiService] 网络连接失败: $e');
       throw Exception('网络连接失败，请检查网络设置');
-    } on TimeoutException {
+    } on TimeoutException catch (e) {
+      print('⏱️  [GeminiService] 请求超时: $e');
       if (retryCount < _maxRetries) {
+        print('🔄 [GeminiService] 超时后重试 (${retryCount + 1}/$_maxRetries)');
         return queryText(prompt, model: useModel, retryCount: retryCount + 1);
       }
+      print('❌ [GeminiService] 超时且重试次数已用完');
       throw Exception('请求超时，请稍后重试');
     } on FormatException catch (e) {
+      print('❌ [GeminiService] 响应格式错误: $e');
       throw Exception('响应格式错误: $e');
     } catch (e) {
+      print('❌ [GeminiService] 未知错误: $e');
       throw Exception('查询失败: $e');
     }
   }
