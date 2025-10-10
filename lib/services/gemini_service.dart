@@ -143,7 +143,9 @@ class GeminiService {
       final response = await http.Client().send(request);
       
       if (response.statusCode == 200) {
-        print('✅ [GeminiService] 开始接收流式数据');
+        print('✅ [GeminiService] 连接成功，开始接收流式数据');
+        final connectionTime = DateTime.now().difference(startTime);
+        print('⏱️  [GeminiService] 连接建立耗时: ${connectionTime.inMilliseconds}ms');
         
         await for (var chunk in response.stream.transform(utf8.decoder).transform(const LineSplitter())) {
           if (chunk.isEmpty || chunk.startsWith('event:') || chunk.startsWith(':')) {

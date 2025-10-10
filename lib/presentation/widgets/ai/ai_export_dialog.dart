@@ -406,10 +406,13 @@ class _AIAnalysisStreamDialogState extends State<_AIAnalysisStreamDialog> {
   bool _isComplete = false;
   bool _hasError = false;
   String? _errorMessage;
+  bool _isConnected = false; // 是否已连接并开始接收
+  final _stopwatch = Stopwatch(); // 计时器
   
   @override
   void initState() {
     super.initState();
+    _stopwatch.start();
     _startListening();
   }
   
@@ -418,6 +421,10 @@ class _AIAnalysisStreamDialogState extends State<_AIAnalysisStreamDialog> {
       (chunk) {
         if (mounted) {
           setState(() {
+            if (!_isConnected) {
+              _isConnected = true;
+              print('✅ [UI] 首次接收数据，连接耗时: ${_stopwatch.elapsed.inSeconds} 秒');
+            }
             _analysis += chunk;
           });
         }
@@ -432,7 +439,8 @@ class _AIAnalysisStreamDialogState extends State<_AIAnalysisStreamDialog> {
         }
       },
       onDone: () {
-        print('✅ 流式接收完成，总长度: ${_analysis.length}');
+        print('✅ 流式接收完成，总长度: ${_analysis.length}，总耗时: ${_stopwatch.elapsed.inSeconds} 秒');
+        _stopwatch.stop();
         if (mounted) {
           setState(() {
             _isComplete = true;
@@ -537,20 +545,52 @@ class _AIAnalysisStreamDialogState extends State<_AIAnalysisStreamDialog> {
                     ),
                   )
                 : _analysis.isEmpty
-                    ? const Center(
+                    ? Center(
                         child: Padding(
-                          padding: EdgeInsets.all(24),
+                          padding: const EdgeInsets.all(24),
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              CircularProgressIndicator(),
-                              SizedBox(height: 16),
+                              const SizedBox(
+                                width: 50,
+                                height: 50,
+                                child: CircularProgressIndicator(strokeWidth: 3),
+                              ),
+                              const SizedBox(height: 20),
                               Text(
-                                '正在连接 AI...',
-                                style: TextStyle(
-                                  fontSize: 14,
+                                _isConnected ? 'AI 正在思考中...' : '正在连接 Gemini AI...',
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.black87,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                _isConnected 
+                                    ? '马上就好，请稍候...' 
+                                    : '建立连接通常需要 3-8 秒',
+                                style: const TextStyle(
+                                  fontSize: 13,
                                   color: Colors.grey,
                                 ),
+                                textAlign: TextAlign.center,
+                              ),
+                              const SizedBox(height: 12),
+                              // 显示等待时间
+                              StreamBuilder(
+                                stream: Stream.periodic(const Duration(seconds: 1)),
+                                builder: (context, snapshot) {
+                                  final seconds = _stopwatch.elapsed.inSeconds;
+                                  return Text(
+                                    '已等待 $seconds 秒',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: seconds > 10 ? Colors.orange : Colors.blue,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  );
+                                },
                               ),
                             ],
                           ),
