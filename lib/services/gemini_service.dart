@@ -13,12 +13,13 @@ class GeminiService {
   static const String _apiKeyKey = 'gemini_api_key';
   static const String _modelKey = 'gemini_model';
   static const String _defaultModel = 'gemini-2.5-flash-lite'; // 单词查询默认模型
-  static const String _analysisModel = 'gemini-1.5-pro'; // AI 分析默认模型
+  static const String _analysisModel = 'gemini-2.5-pro'; // AI 分析默认模型
   static const int _maxRetries = 3;
   static const Duration _timeout = Duration(seconds: 60); // 延长超时时间以支持更复杂的分析
   
   /// 可用的模型列表
   static const List<String> availableModels = [
+    'gemini-2.5-pro',        // 最强大的思维模型
     'gemini-2.5-flash',
     'gemini-2.5-flash-lite',
     'gemini-2.0-flash',
@@ -59,6 +60,8 @@ class GeminiService {
   /// 获取模型显示名称
   static String getModelDisplayName(String model) {
     switch (model) {
+      case 'gemini-2.5-pro':
+        return 'Gemini 2.5 Pro (最强推理)';
       case 'gemini-2.5-flash':
         return 'Gemini 2.5 Flash (推荐)';
       case 'gemini-2.5-flash-lite':

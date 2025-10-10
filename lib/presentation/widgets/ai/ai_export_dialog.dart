@@ -268,7 +268,7 @@ class _AIExportDialogState extends State<AIExportDialog> {
                     ),
                     SizedBox(height: 4),
                     Text(
-                      '使用 Gemini 1.5 Pro 深度分析',
+                      '使用 Gemini 2.5 Pro 深度分析',
                       style: TextStyle(
                         fontSize: 11,
                         color: Colors.grey,
@@ -283,13 +283,13 @@ class _AIExportDialogState extends State<AIExportDialog> {
       );
       isLoadingDialogShowing = true;
       
-      // 4. 发送给 Gemini 分析（使用 Pro 模型以获得更好的分析质量）
+      // 4. 发送给 Gemini 分析（使用 2.5 Pro 模型以获得更好的分析质量）
       final prompt = _buildAnalysisPrompt(content);
       print('开始 AI 分析，内容长度: ${content.length} 字符');
       
       final analysis = await _geminiService.queryText(
         prompt,
-        model: 'gemini-1.5-pro', // 使用 Pro 模型进行深度分析
+        model: 'gemini-2.5-pro', // 使用 2.5 Pro 模型进行深度分析
       );
       
       print('AI 分析完成，结果长度: ${analysis.length} 字符');
