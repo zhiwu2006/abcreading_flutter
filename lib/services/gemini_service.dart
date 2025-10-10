@@ -12,9 +12,10 @@ class GeminiService {
   static const String _baseUrl = 'https://generativelanguage.googleapis.com/v1beta/models';
   static const String _apiKeyKey = 'gemini_api_key';
   static const String _modelKey = 'gemini_model';
-  static const String _defaultModel = 'gemini-2.5-flash';
+  static const String _defaultModel = 'gemini-2.5-flash-lite'; // 单词查询默认模型
+  static const String _analysisModel = 'gemini-1.5-pro'; // AI 分析默认模型
   static const int _maxRetries = 3;
-  static const Duration _timeout = Duration(seconds: 30);
+  static const Duration _timeout = Duration(seconds: 60); // 延长超时时间以支持更复杂的分析
   
   /// 可用的模型列表
   static const List<String> availableModels = [
@@ -75,17 +76,19 @@ class GeminiService {
 
   /// 发送自定义 Prompt 并获取文本响应
   /// 用于 AI 分析等不需要结构化输出的场景
-  Future<String> queryText(String prompt, {int retryCount = 0}) async {
+  /// 
+  /// [model] 可选参数，指定使用的模型。如果不指定，使用当前设置的模型
+  Future<String> queryText(String prompt, {String? model, int retryCount = 0}) async {
     final apiKey = await _getApiKey();
     if (apiKey == null || apiKey.isEmpty) {
       throw Exception('Gemini API Key 未配置，请在设置中配置 API Key');
     }
 
-    // 获取当前选择的模型
-    final model = await getModel();
+    // 使用指定的模型或获取当前选择的模型
+    final useModel = model ?? await getModel();
 
     final url = Uri.parse(
-      '$_baseUrl/$model:generateContent?key=$apiKey'
+      '$_baseUrl/$useModel:generateContent?key=$apiKey'
     );
 
     try {
@@ -141,7 +144,7 @@ class GeminiService {
       } else if (response.statusCode == 429 && retryCount < _maxRetries) {
         // API 限流，等待后重试
         await Future.delayed(Duration(seconds: 2 * (retryCount + 1)));
-        return queryText(prompt, retryCount: retryCount + 1);
+        return queryText(prompt, model: useModel, retryCount: retryCount + 1);
       } else {
         throw Exception('API 请求失败: ${response.statusCode} - ${response.body}');
       }
@@ -149,7 +152,7 @@ class GeminiService {
       throw Exception('网络连接失败，请检查网络设置');
     } on TimeoutException {
       if (retryCount < _maxRetries) {
-        return queryText(prompt, retryCount: retryCount + 1);
+        return queryText(prompt, model: useModel, retryCount: retryCount + 1);
       }
       throw Exception('请求超时，请稍后重试');
     } on FormatException catch (e) {

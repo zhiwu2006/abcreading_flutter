@@ -218,6 +218,8 @@ class _AIExportDialogState extends State<AIExportDialog> {
   Future<void> _exportAndAnalyze() async {
     setState(() => _isExporting = true);
     
+    bool isLoadingDialogShowing = false;
+    
     try {
       // 1. 生成内容
       final content = await _exporter.exportLesson(
@@ -244,37 +246,57 @@ class _AIExportDialogState extends State<AIExportDialog> {
       showDialog(
         context: context,
         barrierDismissible: false,
-        builder: (context) => const Center(
-          child: Card(
-            child: Padding(
-              padding: EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  CircularProgressIndicator(),
-                  SizedBox(height: 16),
-                  Text('AI 正在分析课程内容...'),
-                  SizedBox(height: 8),
-                  Text(
-                    '这可能需要 10-20 秒',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Colors.grey,
+        builder: (context) => WillPopScope(
+          onWillPop: () async => false,
+          child: const Center(
+            child: Card(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CircularProgressIndicator(),
+                    SizedBox(height: 16),
+                    Text('AI 正在分析课程内容...'),
+                    SizedBox(height: 8),
+                    Text(
+                      '这可能需要 30-60 秒',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.grey,
+                      ),
                     ),
-                  ),
-                ],
+                    SizedBox(height: 4),
+                    Text(
+                      '使用 Gemini 1.5 Pro 深度分析',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: Colors.grey,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
         ),
       );
+      isLoadingDialogShowing = true;
       
-      // 4. 发送给 Gemini 分析
+      // 4. 发送给 Gemini 分析（使用 Pro 模型以获得更好的分析质量）
       final prompt = _buildAnalysisPrompt(content);
-      final analysis = await _geminiService.queryText(prompt);
+      print('开始 AI 分析，内容长度: ${content.length} 字符');
+      
+      final analysis = await _geminiService.queryText(
+        prompt,
+        model: 'gemini-1.5-pro', // 使用 Pro 模型进行深度分析
+      );
+      
+      print('AI 分析完成，结果长度: ${analysis.length} 字符');
       
       if (!mounted) return;
       Navigator.pop(context); // 关闭加载对话框
+      isLoadingDialogShowing = false;
       
       // 5. 显示分析结果
       showDialog(
@@ -284,10 +306,30 @@ class _AIExportDialogState extends State<AIExportDialog> {
           analysis: analysis,
         ),
       );
-    } catch (e) {
+    } catch (e, stackTrace) {
+      print('AI 分析错误: $e');
+      print('堆栈追踪: $stackTrace');
+      
       if (!mounted) return;
-      Navigator.pop(context); // 关闭加载对话框
-      AppSnackBar.showError(context, 'AI 分析失败: $e');
+      
+      // 关闭加载对话框（如果还在显示）
+      if (isLoadingDialogShowing) {
+        Navigator.pop(context);
+      }
+      
+      // 显示错误信息
+      String errorMessage = 'AI 分析失败';
+      if (e.toString().contains('API Key')) {
+        errorMessage = '请先在设置中配置 Gemini API Key';
+      } else if (e.toString().contains('网络')) {
+        errorMessage = '网络连接失败，请检查网络设置';
+      } else if (e.toString().contains('超时')) {
+        errorMessage = '请求超时，请稍后重试';
+      } else {
+        errorMessage = 'AI 分析失败: ${e.toString()}';
+      }
+      
+      AppSnackBar.showError(context, errorMessage);
     } finally {
       if (mounted) {
         setState(() => _isExporting = false);
