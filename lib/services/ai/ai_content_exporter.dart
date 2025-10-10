@@ -30,9 +30,6 @@ class AIContentExporter {
     buffer.writeln('|------|------|');
     buffer.writeln('| 课程编号 | ${lesson.lesson} |');
     buffer.writeln('| 标题 | ${lesson.title} |');
-    if (lesson.difficulty.isNotEmpty) {
-      buffer.writeln('| 难度 | ${lesson.difficulty} |');
-    }
     buffer.writeln('| 词汇数 | ${lesson.vocabulary.length} 个 |');
     buffer.writeln('| 句子数 | ${lesson.sentences.length} 个 |');
     buffer.writeln('| 问题数 | ${lesson.questions.length} 个 |');
@@ -53,24 +50,7 @@ class AIContentExporter {
         final vocab = lesson.vocabulary[i];
         buffer.writeln('### ${i + 1}. **${vocab.word}**');
         buffer.writeln();
-        
-        if (vocab.pronunciation.isNotEmpty) {
-          buffer.writeln('- **发音**: /${vocab.pronunciation}/');
-        }
-        
-        if (vocab.partOfSpeech.isNotEmpty) {
-          buffer.writeln('- **词性**: ${vocab.partOfSpeech}');
-        }
-        
         buffer.writeln('- **释义**: ${vocab.meaning}');
-        
-        if (vocab.examples.isNotEmpty) {
-          buffer.writeln('- **例句**:');
-          for (var example in vocab.examples) {
-            buffer.writeln('  - $example');
-          }
-        }
-        
         buffer.writeln();
       }
     }
@@ -85,18 +65,8 @@ class AIContentExporter {
         buffer.writeln('### ${i + 1}. ${sentence.text}');
         buffer.writeln();
         
-        if (sentence.translation.isNotEmpty) {
-          buffer.writeln('**翻译**: ${sentence.translation}');
-          buffer.writeln();
-        }
-        
-        if (sentence.type.isNotEmpty) {
-          buffer.writeln('**类型**: ${sentence.type}');
-          buffer.writeln();
-        }
-        
-        if (sentence.explanation.isNotEmpty) {
-          buffer.writeln('**解释**: ${sentence.explanation}');
+        if (sentence.note.isNotEmpty) {
+          buffer.writeln('**注释**: ${sentence.note}');
           buffer.writeln();
         }
       }
@@ -114,21 +84,15 @@ class AIContentExporter {
         buffer.writeln('**问题**: ${question.question}');
         buffer.writeln();
         
-        if (question.options.isNotEmpty) {
-          buffer.writeln('**选项**:');
-          for (var option in question.options) {
-            buffer.writeln('- $option');
-          }
-          buffer.writeln();
-        }
+        buffer.writeln('**选项**:');
+        final optionsMap = question.options.optionsMap;
+        optionsMap.forEach((key, value) {
+          buffer.writeln('- $key: $value');
+        });
+        buffer.writeln();
         
         buffer.writeln('**答案**: ${question.answer}');
         buffer.writeln();
-        
-        if (question.explanation.isNotEmpty) {
-          buffer.writeln('**解析**: ${question.explanation}');
-          buffer.writeln();
-        }
       }
     }
     
@@ -286,24 +250,7 @@ class AIContentExporter {
       for (var vocab in vocabList) {
         buffer.writeln('### ${vocab.word}');
         buffer.writeln();
-        
-        if (vocab.pronunciation.isNotEmpty) {
-          buffer.writeln('- **发音**: /${vocab.pronunciation}/');
-        }
-        
-        if (vocab.partOfSpeech.isNotEmpty) {
-          buffer.writeln('- **词性**: ${vocab.partOfSpeech}');
-        }
-        
         buffer.writeln('- **释义**: ${vocab.meaning}');
-        
-        if (vocab.examples.isNotEmpty) {
-          buffer.writeln('- **例句**:');
-          for (var example in vocab.examples) {
-            buffer.writeln('  - $example');
-          }
-        }
-        
         buffer.writeln();
       }
     }

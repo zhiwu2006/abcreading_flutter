@@ -272,7 +272,7 @@ class _AIExportDialogState extends State<AIExportDialog> {
       
       // 4. 发送给 Gemini 分析
       final prompt = _buildAnalysisPrompt(content);
-      final analysis = await _geminiService.queryWord(prompt);
+      final analysis = await _geminiService.queryText(prompt);
       
       if (!mounted) return;
       Navigator.pop(context); // 关闭加载对话框

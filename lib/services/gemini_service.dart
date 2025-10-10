@@ -72,6 +72,92 @@ class GeminiService {
     }
   }
 
+  /// 发送自定义 Prompt 并获取文本响应
+  /// 用于 AI 分析等不需要结构化输出的场景
+  Future<String> queryText(String prompt, {int retryCount = 0}) async {
+    final apiKey = await _getApiKey();
+    if (apiKey == null || apiKey.isEmpty) {
+      throw Exception('Gemini API Key 未配置，请在设置中配置 API Key');
+    }
+
+    // 获取当前选择的模型
+    final model = await getModel();
+
+    final url = Uri.parse(
+      '$_baseUrl/$model:generateContent?key=$apiKey'
+    );
+
+    try {
+      final response = await http.post(
+        url,
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'contents': [
+            {
+              'parts': [
+                {'text': prompt}
+              ]
+            }
+          ],
+          'generationConfig': {
+            'temperature': 0.7,
+            'topK': 40,
+            'topP': 0.95,
+            'maxOutputTokens': 8192,
+          },
+          'safetySettings': [
+            {
+              'category': 'HARM_CATEGORY_HARASSMENT',
+              'threshold': 'BLOCK_NONE'
+            },
+            {
+              'category': 'HARM_CATEGORY_HATE_SPEECH',
+              'threshold': 'BLOCK_NONE'
+            },
+            {
+              'category': 'HARM_CATEGORY_SEXUALLY_EXPLICIT',
+              'threshold': 'BLOCK_NONE'
+            },
+            {
+              'category': 'HARM_CATEGORY_DANGEROUS_CONTENT',
+              'threshold': 'BLOCK_NONE'
+            }
+          ]
+        }),
+      ).timeout(_timeout);
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        
+        // 检查响应是否包含内容
+        if (data['candidates'] == null || data['candidates'].isEmpty) {
+          throw Exception('API 未返回有效内容');
+        }
+        
+        final text = data['candidates'][0]['content']['parts'][0]['text'];
+        return text.trim();
+        
+      } else if (response.statusCode == 429 && retryCount < _maxRetries) {
+        // API 限流，等待后重试
+        await Future.delayed(Duration(seconds: 2 * (retryCount + 1)));
+        return queryText(prompt, retryCount: retryCount + 1);
+      } else {
+        throw Exception('API 请求失败: ${response.statusCode} - ${response.body}');
+      }
+    } on SocketException {
+      throw Exception('网络连接失败，请检查网络设置');
+    } on TimeoutException {
+      if (retryCount < _maxRetries) {
+        return queryText(prompt, retryCount: retryCount + 1);
+      }
+      throw Exception('请求超时，请稍后重试');
+    } on FormatException catch (e) {
+      throw Exception('响应格式错误: $e');
+    } catch (e) {
+      throw Exception('查询失败: $e');
+    }
+  }
+
   /// 查询单词定义
   Future<GeminiWordDefinition> queryWord(String word, {int retryCount = 0}) async {
     final apiKey = await _getApiKey();
