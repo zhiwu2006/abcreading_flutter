@@ -77,6 +77,123 @@ class GeminiService {
     }
   }
 
+  /// 发送自定义 Prompt 并获取流式文本响应
+  /// 用于 AI 分析等需要实时显示的场景
+  /// 
+  /// [model] 可选参数，指定使用的模型。如果不指定，使用当前设置的模型
+  /// 返回一个 Stream，每次接收到新内容时都会发送
+  Stream<String> queryTextStream(String prompt, {String? model}) async* {
+    print('📡 [GeminiService] queryTextStream 开始（流式输出）');
+    
+    final apiKey = await _getApiKey();
+    if (apiKey == null || apiKey.isEmpty) {
+      print('❌ [GeminiService] API Key 未配置');
+      throw Exception('Gemini API Key 未配置，请在设置中配置 API Key');
+    }
+
+    // 使用指定的模型或获取当前选择的模型
+    final useModel = model ?? await getModel();
+    print('🤖 [GeminiService] 使用模型: $useModel');
+
+    final url = Uri.parse(
+      '$_baseUrl/$useModel:streamGenerateContent?key=$apiKey&alt=sse'
+    );
+    print('🌐 [GeminiService] 流式请求 URL: $_baseUrl/$useModel:streamGenerateContent');
+
+    try {
+      print('⏱️  [GeminiService] 开始流式 HTTP 请求');
+      final startTime = DateTime.now();
+      
+      final request = http.Request('POST', url);
+      request.headers['Content-Type'] = 'application/json';
+      request.body = jsonEncode({
+        'contents': [
+          {
+            'parts': [
+              {'text': prompt}
+            ]
+          }
+        ],
+        'generationConfig': {
+          'temperature': 0.7,
+          'topK': 40,
+          'topP': 0.95,
+          'maxOutputTokens': 8192,
+        },
+        'safetySettings': [
+          {
+            'category': 'HARM_CATEGORY_HARASSMENT',
+            'threshold': 'BLOCK_NONE'
+          },
+          {
+            'category': 'HARM_CATEGORY_HATE_SPEECH',
+            'threshold': 'BLOCK_NONE'
+          },
+          {
+            'category': 'HARM_CATEGORY_SEXUALLY_EXPLICIT',
+            'threshold': 'BLOCK_NONE'
+          },
+          {
+            'category': 'HARM_CATEGORY_DANGEROUS_CONTENT',
+            'threshold': 'BLOCK_NONE'
+          }
+        ]
+      });
+
+      final response = await http.Client().send(request);
+      
+      if (response.statusCode == 200) {
+        print('✅ [GeminiService] 开始接收流式数据');
+        
+        await for (var chunk in response.stream.transform(utf8.decoder).transform(const LineSplitter())) {
+          if (chunk.isEmpty || chunk.startsWith('event:') || chunk.startsWith(':')) {
+            continue;
+          }
+          
+          if (chunk.startsWith('data: ')) {
+            final jsonData = chunk.substring(6); // 移除 "data: " 前缀
+            
+            try {
+              final data = jsonDecode(jsonData);
+              
+              if (data['candidates'] != null && data['candidates'].isNotEmpty) {
+                final candidate = data['candidates'][0];
+                if (candidate['content'] != null && 
+                    candidate['content']['parts'] != null && 
+                    candidate['content']['parts'].isNotEmpty) {
+                  
+                  final text = candidate['content']['parts'][0]['text'];
+                  if (text != null && text.isNotEmpty) {
+                    yield text; // 发送接收到的文本片段
+                  }
+                }
+              }
+            } catch (e) {
+              print('⚠️  [GeminiService] 解析流式数据失败: $e');
+              // 继续处理下一个 chunk
+            }
+          }
+        }
+        
+        final duration = DateTime.now().difference(startTime);
+        print('✅ [GeminiService] 流式传输完成，总耗时: ${duration.inSeconds} 秒');
+      } else {
+        print('❌ [GeminiService] 流式请求失败，状态码: ${response.statusCode}');
+        throw Exception('API 请求失败: ${response.statusCode}');
+      }
+    } on SocketException catch (e) {
+      print('❌ [GeminiService] 网络连接失败: $e');
+      throw Exception('网络连接失败，请检查网络设置');
+    } on TimeoutException catch (e) {
+      print('❌ [GeminiService] 请求超时: $e');
+      throw Exception('请求超时，请稍后重试');
+    } catch (e, stackTrace) {
+      print('❌ [GeminiService] 流式请求错误: $e');
+      print('堆栈追踪: $stackTrace');
+      throw Exception('API 请求失败: ${e.toString()}');
+    }
+  }
+
   /// 发送自定义 Prompt 并获取文本响应
   /// 用于 AI 分析等不需要结构化输出的场景
   /// 

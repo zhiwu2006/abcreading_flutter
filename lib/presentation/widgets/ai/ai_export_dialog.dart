@@ -254,114 +254,38 @@ class _AIExportDialogState extends State<AIExportDialog> {
       // 等待一帧，确保对话框完全关闭
       await Future.delayed(const Duration(milliseconds: 100));
       
-      // 5. 显示加载对话框（使用 navigatorContext）
-      print('🔍 准备显示加载对话框，navigatorContext 状态: ${navigatorContext?.mounted}');
-      
-      if (navigatorContext == null || !navigatorContext!.mounted) {
-        print('❌ Navigator Context 无效，无法显示加载对话框');
-        return;
-      }
-      
-      showDialog(
-        context: navigatorContext!,
-        barrierDismissible: false,
-        builder: (dialogContext) {
-          loadingDialogContext = dialogContext;
-          return WillPopScope(
-            onWillPop: () async => false,
-            child: const Center(
-              child: Card(
-                child: Padding(
-                  padding: EdgeInsets.all(24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      CircularProgressIndicator(),
-                      SizedBox(height: 16),
-                      Text('AI 正在分析课程内容...'),
-                      SizedBox(height: 8),
-                      Text(
-                        '这可能需要 30-60 秒',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.grey,
-                        ),
-                      ),
-                      SizedBox(height: 4),
-                      Text(
-                        '使用 Gemini 2.5 Pro 深度分析',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: Colors.grey,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          );
-        },
-      );
-      
-      // 等待一帧，确保对话框完全显示
-      await Future.delayed(const Duration(milliseconds: 100));
-      
-      // 6. 发送给 Gemini 分析（使用 2.5 Pro 模型以获得更好的分析质量）
+      // 5. 准备流式分析提示词
       final prompt = _buildAnalysisPrompt(content);
       print('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-      print('🧠 开始 AI 分析');
+      print('🧠 开始流式 AI 分析');
       print('📊 内容长度: ${content.length} 字符');
       print('🤖 使用模型: gemini-2.5-pro');
-      print('⏱️  超时设置: 60 秒');
+      print('🎬 实时显示分析结果');
       print('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
       
-      final analysis = await _geminiService.queryText(
-        prompt,
-        model: 'gemini-2.5-pro', // 使用 2.5 Pro 模型进行深度分析
-      );
-      
-      print('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-      print('✅ AI 分析完成');
-      print('📝 结果长度: ${analysis.length} 字符');
-      print('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-      
-      // 7. 关闭加载对话框
-      print('🔄 准备关闭加载对话框');
-      if (loadingDialogContext != null && loadingDialogContext!.mounted) {
-        print('✅ loadingDialogContext 有效，开始关闭');
-        Navigator.of(loadingDialogContext!).pop();
-        print('✅ 加载对话框已关闭');
-      } else {
-        print('⚠️  loadingDialogContext 无效或未 mounted');
-      }
-      loadingDialogContext = null;
-      
-      // 等待一帧，确保加载对话框完全关闭
-      await Future.delayed(const Duration(milliseconds: 200));
-      
-      print('🔍 检查 widget mounted 状态: $mounted');
-      
-      // 8. 显示分析结果（使用 navigatorContext 而不是 widget context）
-      print('✅ 准备显示分析结果对话框');
-      print('🔍 navigatorContext 状态: ${navigatorContext?.mounted}');
+      // 6. 直接显示流式分析结果对话框
+      print('🔍 准备显示流式分析对话框，navigatorContext 状态: ${navigatorContext?.mounted}');
       
       if (navigatorContext == null || !navigatorContext!.mounted) {
-        print('❌ Navigator Context 无效，无法显示结果');
+        print('❌ Navigator Context 无效，无法显示对话框');
         return;
       }
       
       try {
         showDialog(
           context: navigatorContext!,
-          builder: (context) => _AIAnalysisResultDialog(
+          barrierDismissible: false,
+          builder: (context) => _AIAnalysisStreamDialog(
             lesson: widget.lesson,
-            analysis: analysis,
+            analysisStream: _geminiService.queryTextStream(
+              prompt,
+              model: 'gemini-2.5-pro',
+            ),
           ),
         );
-        print('✅ 分析结果对话框已显示');
+        print('✅ 流式分析对话框已显示');
       } catch (e) {
-        print('❌ 显示结果对话框失败: $e');
+        print('❌ 显示流式分析对话框失败: $e');
       }
     } catch (e, stackTrace) {
       print('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
@@ -463,7 +387,286 @@ $content
   }
 }
 
-/// AI 分析结果对话框
+/// AI 流式分析结果对话框
+class _AIAnalysisStreamDialog extends StatefulWidget {
+  final Lesson lesson;
+  final Stream<String> analysisStream;
+  
+  const _AIAnalysisStreamDialog({
+    required this.lesson,
+    required this.analysisStream,
+  });
+  
+  @override
+  State<_AIAnalysisStreamDialog> createState() => _AIAnalysisStreamDialogState();
+}
+
+class _AIAnalysisStreamDialogState extends State<_AIAnalysisStreamDialog> {
+  String _analysis = '';
+  bool _isComplete = false;
+  bool _hasError = false;
+  String? _errorMessage;
+  
+  @override
+  void initState() {
+    super.initState();
+    _startListening();
+  }
+  
+  void _startListening() {
+    widget.analysisStream.listen(
+      (chunk) {
+        if (mounted) {
+          setState(() {
+            _analysis += chunk;
+          });
+        }
+      },
+      onError: (error) {
+        print('❌ 流式接收错误: $error');
+        if (mounted) {
+          setState(() {
+            _hasError = true;
+            _errorMessage = error.toString();
+          });
+        }
+      },
+      onDone: () {
+        print('✅ 流式接收完成，总长度: ${_analysis.length}');
+        if (mounted) {
+          setState(() {
+            _isComplete = true;
+          });
+        }
+      },
+    );
+  }
+  
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      child: Column(
+        children: [
+          // 标题栏
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: AppColors.gradientPrimary,
+              ),
+              borderRadius: const BorderRadius.only(
+                topLeft: Radius.circular(4),
+                topRight: Radius.circular(4),
+              ),
+            ),
+            child: Row(
+              children: [
+                // 动态图标
+                _hasError
+                    ? const Icon(Icons.error, color: Colors.white)
+                    : _isComplete
+                        ? const Icon(Icons.check_circle, color: Colors.white)
+                        : const SizedBox(
+                            width: 24,
+                            height: 24,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                            ),
+                          ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _hasError
+                            ? 'AI 分析失败'
+                            : _isComplete
+                                ? 'AI 课程分析'
+                                : 'AI 正在分析中...',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      Text(
+                        'Lesson ${widget.lesson.lesson}: ${widget.lesson.title}',
+                        style: const TextStyle(
+                          color: Colors.white70,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  onPressed: () => Navigator.pop(context),
+                  icon: const Icon(Icons.close, color: Colors.white),
+                ),
+              ],
+            ),
+          ),
+          // 分析内容
+          Expanded(
+            child: _hasError
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.error_outline,
+                            size: 64,
+                            color: Colors.red,
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            _errorMessage ?? 'AI 分析失败',
+                            style: const TextStyle(
+                              fontSize: 16,
+                              color: Colors.red,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                : _analysis.isEmpty
+                    ? const Center(
+                        child: Padding(
+                          padding: EdgeInsets.all(24),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              CircularProgressIndicator(),
+                              SizedBox(height: 16),
+                              Text(
+                                '正在连接 AI...',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  color: Colors.grey,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
+                    : Markdown(
+                        data: _analysis,
+                        selectable: true,
+                        padding: const EdgeInsets.all(16),
+                        styleSheet: MarkdownStyleSheet(
+                          h1: const TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.black87,
+                            height: 1.5,
+                          ),
+                          h2: const TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.black87,
+                            height: 1.5,
+                          ),
+                          h3: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.black87,
+                            height: 1.5,
+                          ),
+                          p: const TextStyle(
+                            fontSize: 16,
+                            height: 1.8,
+                            color: Colors.black87,
+                          ),
+                          listBullet: TextStyle(
+                            fontSize: 16,
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.bold,
+                          ),
+                          listIndent: 24,
+                          blockSpacing: 12,
+                          strong: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.primary,
+                          ),
+                          em: const TextStyle(
+                            fontStyle: FontStyle.italic,
+                            color: Colors.black87,
+                          ),
+                          code: TextStyle(
+                            fontSize: 15,
+                            backgroundColor: Colors.grey[100],
+                            color: AppColors.primary,
+                            fontFamily: 'monospace',
+                          ),
+                          codeblockDecoration: BoxDecoration(
+                            color: Colors.grey[50],
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: Colors.grey[300]!),
+                          ),
+                          blockquote: TextStyle(
+                            fontSize: 15,
+                            color: Colors.grey[700],
+                            fontStyle: FontStyle.italic,
+                          ),
+                          blockquoteDecoration: BoxDecoration(
+                            color: Colors.blue[50],
+                            borderRadius: BorderRadius.circular(4),
+                            border: Border(
+                              left: BorderSide(
+                                color: AppColors.primary,
+                                width: 4,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+          ),
+          // 底部状态栏
+          if (!_hasError)
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: _isComplete ? Colors.green[50] : Colors.blue[50],
+                border: Border(
+                  top: BorderSide(color: Colors.grey[300]!),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    _isComplete ? Icons.check_circle : Icons.autorenew,
+                    size: 16,
+                    color: _isComplete ? Colors.green : Colors.blue,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      _isComplete
+                          ? '✨ 分析完成！共 ${_analysis.length} 字符'
+                          : '🎬 正在接收分析结果... (${_analysis.length} 字符)',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: _isComplete ? Colors.green[700] : Colors.blue[700],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// AI 分析结果对话框（非流式，保留作为后备）
 class _AIAnalysisResultDialog extends StatelessWidget {
   final Lesson lesson;
   final String analysis;
@@ -532,30 +735,30 @@ class _AIAnalysisResultDialog extends StatelessWidget {
               padding: const EdgeInsets.all(16),
               styleSheet: MarkdownStyleSheet(
                 h1: const TextStyle(
-                  fontSize: 20,
+                  fontSize: 24,
                   fontWeight: FontWeight.bold,
                   color: Colors.black87,
                   height: 1.5,
                 ),
                 h2: const TextStyle(
-                  fontSize: 18,
+                  fontSize: 22,
                   fontWeight: FontWeight.bold,
                   color: Colors.black87,
                   height: 1.5,
                 ),
                 h3: const TextStyle(
-                  fontSize: 16,
+                  fontSize: 18,
                   fontWeight: FontWeight.bold,
                   color: Colors.black87,
                   height: 1.5,
                 ),
                 p: const TextStyle(
-                  fontSize: 14,
+                  fontSize: 16,
                   height: 1.8,
                   color: Colors.black87,
                 ),
                 listBullet: TextStyle(
-                  fontSize: 14,
+                  fontSize: 16,
                   color: AppColors.primary,
                   fontWeight: FontWeight.bold,
                 ),
