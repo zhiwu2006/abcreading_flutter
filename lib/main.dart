@@ -15,6 +15,8 @@ import 'services/gemini_service.dart';
 import 'presentation/widgets/gemini_word_dialog.dart';
 import 'presentation/widgets/gemini_settings_widget.dart';
 import 'presentation/widgets/word_definition_tabbed_dialog.dart';
+import 'presentation/widgets/ai/ai_export_dialog.dart';
+import 'presentation/widgets/common/draggable_floating_button.dart';
 import 'core/config/supabase_config.dart';
 import 'presentation/pages/supabase_config_page.dart';
 import 'presentation/pages/lesson_source_page.dart';
@@ -1588,6 +1590,16 @@ class _LessonContentState extends State<LessonContent>
                   ],
                 ),
               ),
+              // AI 分析按钮 - 可拖动的悬浮按钮
+              DraggableFloatingButton(
+                onPressed: _showAIAnalysis,
+                icon: Icons.psychology,
+                backgroundColor: AppColors.primary.withValues(alpha: 0.9),
+                foregroundColor: Colors.white,
+                tooltip: 'AI 智能分析（可拖动）',
+                positionKey: 'ai_analysis_button',
+              ),
+              // 全屏阅读按钮 - 仅在阅读页显示
               if (_tabController.index == 0)
                 Positioned(
                   right: 12,
@@ -1663,6 +1675,14 @@ class _LessonContentState extends State<LessonContent>
   ///
   /// 搜索关键词: FULLSCREEN, 全屏阅读, _showFullScreenReading
   /// 最后修改: 2025-01-XX (配色改为白底黑字)
+  /// 显示 AI 分析对话框
+  void _showAIAnalysis() {
+    showDialog(
+      context: context,
+      builder: (context) => AIExportDialog(lesson: widget.lesson),
+    );
+  }
+
   void _showFullScreenReading() async {
     await showGeneralDialog(
       context: context,
