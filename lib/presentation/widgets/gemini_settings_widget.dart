@@ -19,7 +19,7 @@ class _GeminiSettingsWidgetState extends State<GeminiSettingsWidget> {
   bool _hasApiKey = false;
   bool _obscureText = true;
   String _selectedModel = 'gemini-2.5-flash';
-  bool _isExpanded = true;
+  bool _isExpanded = false; // 默认收起
 
   @override
   void initState() {

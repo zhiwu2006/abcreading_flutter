@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/app_provider.dart';
-import '../main.dart'; // 临时引用，待 HomePage 提取后修改
+import '../providers/reading_preferences_provider.dart';
+import '../providers/lesson_navigation_provider.dart';
+import '../presentation/pages/home_page.dart';
+import '../presentation/themes/app_theme.dart';
 
 /// 应用程序根组件
 class EnglishLearningApp extends StatelessWidget {
@@ -12,18 +15,18 @@ class EnglishLearningApp extends StatelessWidget {
     return MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => AppProvider()),
+        ChangeNotifierProvider(
+          create: (_) => ReadingPreferencesProvider()..loadPreferences(),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => LessonNavigationProvider()..initialize(),
+        ),
       ],
       child: MaterialApp(
         title: '英语阅读理解学习平台',
-        theme: ThemeData(
-          primarySwatch: Colors.blue,
-          fontFamily: 'TimesNewRoman',
-          useMaterial3: true,
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: const Color(0xFF3B82F6),
-            brightness: Brightness.light,
-          ),
-        ),
+        theme: AppTheme.lightTheme,
+        darkTheme: AppTheme.darkTheme,
+        themeMode: ThemeMode.light,
         home: const HomePage(),
         debugShowCheckedModeBanner: false,
       ),
