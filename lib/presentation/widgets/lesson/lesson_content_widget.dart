@@ -3217,32 +3217,11 @@ class _CachedAnalysisDialog extends StatelessWidget {
                 ),
                 // 历史记录按钮
                 IconButton(
-                  onPressed: () async {
-                    final records = await historyService.getAllRecords();
-                    if (context.mounted) {
-                      showDialog(
-                        context: context,
-                        builder: (context) => AIAnalysisHistoryDialog(
-                          records: records,
-                          onRecordSelected: (record) {
-                            // 关闭历史记录对话框和当前对话框，显示选中的记录
-                            Navigator.pop(context); // 关闭历史记录对话框
-                            Navigator.pop(context); // 关闭当前对话框
-                            showDialog(
-                              context: context,
-                              builder: (context) => _CachedAnalysisDialog(
-                                lessonInfo: record.lessonInfo,
-                                analysis: record.analysis,
-                                onReanalyze: onReanalyze,
-                              ),
-                            );
-                          },
-                          onRecordDeleted: (recordId) async {
-                            await historyService.deleteRecord(recordId);
-                          },
-                        ),
-                      );
-                    }
+                  onPressed: () {
+                    showDialog(
+                      context: context,
+                      builder: (context) => const AIAnalysisHistoryDialog(),
+                    );
                   },
                   icon: const Icon(Icons.history, color: Colors.white),
                   tooltip: '历史记录',
