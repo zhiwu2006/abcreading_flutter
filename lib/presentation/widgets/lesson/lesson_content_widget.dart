@@ -23,6 +23,7 @@ import '../common/draggable_floating_button.dart';
 import '../common/common_widgets.dart';
 import '../common/app_snackbar.dart';
 import '../ai/ai_export_dialog.dart';
+import '../ai/ai_analysis_history_dialog.dart';
 import '../gemini_word_dialog.dart';
 import '../word_definition_tabbed_dialog.dart';
 
@@ -3214,6 +3215,38 @@ class _CachedAnalysisDialog extends StatelessWidget {
                   icon: const Icon(Icons.save, color: Colors.white),
                   tooltip: '保存',
                 ),
+                // 历史记录按钮
+                IconButton(
+                  onPressed: () async {
+                    final records = await historyService.getAllRecords();
+                    if (context.mounted) {
+                      showDialog(
+                        context: context,
+                        builder: (context) => AIAnalysisHistoryDialog(
+                          records: records,
+                          onRecordSelected: (record) {
+                            // 关闭历史记录对话框和当前对话框，显示选中的记录
+                            Navigator.pop(context); // 关闭历史记录对话框
+                            Navigator.pop(context); // 关闭当前对话框
+                            showDialog(
+                              context: context,
+                              builder: (context) => _CachedAnalysisDialog(
+                                lessonInfo: record.lessonInfo,
+                                analysis: record.analysis,
+                                onReanalyze: onReanalyze,
+                              ),
+                            );
+                          },
+                          onRecordDeleted: (recordId) async {
+                            await historyService.deleteRecord(recordId);
+                          },
+                        ),
+                      );
+                    }
+                  },
+                  icon: const Icon(Icons.history, color: Colors.white),
+                  tooltip: '历史记录',
+                ),
                 IconButton(
                   onPressed: () => Navigator.pop(context),
                   icon: const Icon(Icons.close, color: Colors.white),
@@ -3224,16 +3257,86 @@ class _CachedAnalysisDialog extends StatelessWidget {
           
           // 分析内容
           Expanded(
-            child: SingleChildScrollView(
+            child: Markdown(
+              data: analysis,
+              selectable: true,
               padding: const EdgeInsets.all(16),
-              child: MarkdownBody(
-                data: analysis,
-                selectable: true,
-                styleSheet: MarkdownStyleSheet(
-                  p: const TextStyle(fontSize: 18, height: 1.6),
-                  h1: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-                  h2: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                  h3: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              styleSheet: MarkdownStyleSheet(
+                h1: const TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.black87,
+                  height: 1.5,
+                ),
+                h2: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.black87,
+                  height: 1.5,
+                ),
+                h3: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.black87,
+                  height: 1.5,
+                ),
+                p: const TextStyle(
+                  fontSize: 18,
+                  height: 1.8,
+                  color: Colors.black87,
+                ),
+                listBullet: TextStyle(
+                  fontSize: 18,
+                  color: AppColors.primary,
+                  fontWeight: FontWeight.bold,
+                ),
+                listIndent: 24,
+                blockSpacing: 12,
+                strong: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.primary,
+                ),
+                em: const TextStyle(
+                  fontSize: 18,
+                  fontStyle: FontStyle.italic,
+                  color: Colors.black87,
+                ),
+                code: TextStyle(
+                  fontSize: 16,
+                  backgroundColor: Colors.grey[100],
+                  color: AppColors.primary,
+                  fontFamily: 'monospace',
+                ),
+                codeblockDecoration: BoxDecoration(
+                  color: Colors.grey[50],
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Colors.grey[300]!),
+                ),
+                blockquote: TextStyle(
+                  fontSize: 15,
+                  color: Colors.grey[700],
+                  fontStyle: FontStyle.italic,
+                ),
+                blockquoteDecoration: BoxDecoration(
+                  color: Colors.blue[50],
+                  borderRadius: BorderRadius.circular(4),
+                  border: Border(
+                    left: BorderSide(color: AppColors.primary, width: 4),
+                  ),
+                ),
+                tableBorder: TableBorder.all(
+                  color: Colors.grey[300]!,
+                  width: 1,
+                ),
+                tableHead: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.primary,
+                  fontSize: 16,
+                ),
+                tableBody: const TextStyle(
+                  fontSize: 16,
+                  color: Colors.black87,
                 ),
               ),
             ),
@@ -3444,32 +3547,109 @@ class _AnalyzingDialogState extends State<_AnalyzingDialog> {
                       ),
                     ),
                   )
-                : SingleChildScrollView(
-                    padding: const EdgeInsets.all(16),
-                    child: _analysis.isEmpty
-                        ? const Center(
-                            child: Padding(
-                              padding: EdgeInsets.all(32),
-                              child: Text(
+                : _analysis.isEmpty
+                    ? const Center(
+                        child: Padding(
+                          padding: EdgeInsets.all(32),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              CircularProgressIndicator(),
+                              SizedBox(height: 16),
+                              Text(
                                 '正在连接 AI 服务...',
                                 style: TextStyle(
-                                  fontSize: 18,
+                                  fontSize: 16,
                                   color: Colors.grey,
                                 ),
                               ),
-                            ),
-                          )
-                        : MarkdownBody(
-                            data: _analysis,
-                            selectable: true,
-                            styleSheet: MarkdownStyleSheet(
-                              p: const TextStyle(fontSize: 18, height: 1.6),
-                              h1: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-                              h2: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                              h3: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                            ],
+                          ),
+                        ),
+                      )
+                    : Markdown(
+                        data: _analysis,
+                        selectable: true,
+                        padding: const EdgeInsets.all(16),
+                        styleSheet: MarkdownStyleSheet(
+                          h1: const TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.black87,
+                            height: 1.5,
+                          ),
+                          h2: const TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.black87,
+                            height: 1.5,
+                          ),
+                          h3: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.black87,
+                            height: 1.5,
+                          ),
+                          p: const TextStyle(
+                            fontSize: 18,
+                            height: 1.8,
+                            color: Colors.black87,
+                          ),
+                          listBullet: TextStyle(
+                            fontSize: 18,
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.bold,
+                          ),
+                          listIndent: 24,
+                          blockSpacing: 12,
+                          strong: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.primary,
+                          ),
+                          em: const TextStyle(
+                            fontSize: 18,
+                            fontStyle: FontStyle.italic,
+                            color: Colors.black87,
+                          ),
+                          code: TextStyle(
+                            fontSize: 16,
+                            backgroundColor: Colors.grey[100],
+                            color: AppColors.primary,
+                            fontFamily: 'monospace',
+                          ),
+                          codeblockDecoration: BoxDecoration(
+                            color: Colors.grey[50],
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: Colors.grey[300]!),
+                          ),
+                          blockquote: TextStyle(
+                            fontSize: 15,
+                            color: Colors.grey[700],
+                            fontStyle: FontStyle.italic,
+                          ),
+                          blockquoteDecoration: BoxDecoration(
+                            color: Colors.blue[50],
+                            borderRadius: BorderRadius.circular(4),
+                            border: Border(
+                              left: BorderSide(color: AppColors.primary, width: 4),
                             ),
                           ),
-                  ),
+                          tableBorder: TableBorder.all(
+                            color: Colors.grey[300]!,
+                            width: 1,
+                          ),
+                          tableHead: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.primary,
+                            fontSize: 16,
+                          ),
+                          tableBody: const TextStyle(
+                            fontSize: 16,
+                            color: Colors.black87,
+                          ),
+                        ),
+                      ),
           ),
           
           // 底部状态栏
