@@ -13,7 +13,7 @@ class GeminiService {
   static const String _apiKeyKey = 'gemini_api_key';
   static const String _modelKey = 'gemini_model';
   static const String _defaultModel = 'gemini-2.5-flash-lite'; // 单词查询默认模型
-  static const String _analysisModel = 'gemini-2.5-pro'; // AI 分析默认模型
+  static const String _analysisModel = 'gemini-2.5-flash'; // AI 分析默认模型（使用 Flash 提升速度）
   static const int _maxRetries = 3;
   static const Duration _timeout = Duration(seconds: 60); // 延长超时时间以支持更复杂的分析
   
