@@ -19,9 +19,10 @@ class ReadingPreferencesProvider extends ChangeNotifier {
         fontSize: prefs.getInt('fontSize') ?? 24,
         fontFamily: prefs.getString('fontFamily') ?? 'Times',
         showVocabularyHighlight: prefs.getBool('showVocabularyHighlight') ?? true,
+        autoAnalysisEnabled: prefs.getBool('auto_analysis_enabled') ?? true,
       );
       notifyListeners();
-      debugPrint('✅ 阅读偏好加载成功: 字体=${_preferences.fontSize}, 字体样式=${_preferences.fontFamily}');
+      debugPrint('✅ 阅读偏好加载成功: 字体=${_preferences.fontSize}, 字体样式=${_preferences.fontFamily}, 自动分析=${_preferences.autoAnalysisEnabled}');
     } catch (e) {
       debugPrint('❌ 加载阅读偏好失败: $e');
     }
@@ -37,6 +38,7 @@ class ReadingPreferencesProvider extends ChangeNotifier {
       await prefs.setInt('fontSize', newPreferences.fontSize);
       await prefs.setString('fontFamily', newPreferences.fontFamily);
       await prefs.setBool('showVocabularyHighlight', newPreferences.showVocabularyHighlight);
+      await prefs.setBool('auto_analysis_enabled', newPreferences.autoAnalysisEnabled);
       debugPrint('✅ 阅读偏好保存成功');
     } catch (e) {
       debugPrint('❌ 保存阅读偏好失败: $e');
@@ -59,5 +61,20 @@ class ReadingPreferencesProvider extends ChangeNotifier {
       _preferences.copyWith(showVocabularyHighlight: !_preferences.showVocabularyHighlight),
     );
   }
+  
+  /// 切换自动分析开关
+  Future<void> toggleAutoAnalysis() async {
+    await updatePreferences(
+      _preferences.copyWith(autoAnalysisEnabled: !_preferences.autoAnalysisEnabled),
+    );
+  }
+  
+  /// 更新自动分析开关
+  Future<void> updateAutoAnalysis(bool enabled) async {
+    await updatePreferences(
+      _preferences.copyWith(autoAnalysisEnabled: enabled),
+    );
+  }
 }
+
 

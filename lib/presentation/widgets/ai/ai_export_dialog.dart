@@ -4,16 +4,21 @@ import 'package:share_plus/share_plus.dart';
 import '../../../models/lesson.dart';
 import '../../../services/ai/ai_content_exporter.dart';
 import '../../../services/gemini_service.dart';
+import '../../../services/ai/ai_analysis_history_service.dart';
 import '../common/app_snackbar.dart';
 import '../../themes/app_colors.dart';
+import 'ai_analysis_history_dialog.dart';
 
 /// AI 内容导出和分析对话框
+/// 支持多课程选择和内容自定义
 class AIExportDialog extends StatefulWidget {
-  final Lesson lesson;
+  final List<Lesson> allLessons;  // 所有可用课程
+  final Lesson currentLesson;     // 当前课程（默认选中）
   
   const AIExportDialog({
     super.key,
-    required this.lesson,
+    required this.allLessons,
+    required this.currentLesson,
   });
   
   @override
@@ -21,109 +26,77 @@ class AIExportDialog extends StatefulWidget {
 }
 
 class _AIExportDialogState extends State<AIExportDialog> {
+  // 内容选择
   bool _includeVocabulary = true;
   bool _includeSentences = true;
-  bool _includeQuestions = true;
   bool _isExporting = false;
+  
+  // 课程选择
+  late Set<int> _selectedLessonNumbers;  // 选中的课程编号
+  bool _showAllLessons = false;          // 是否显示全部课程列表
   
   final _exporter = AIContentExporter();
   final _geminiService = GeminiService();
   
   @override
+  void initState() {
+    super.initState();
+    // 默认选中当前课程
+    _selectedLessonNumbers = {widget.currentLesson.lesson};
+  }
+  
+  // 获取选中的课程列表
+  List<Lesson> get _selectedLessons {
+    return widget.allLessons
+        .where((lesson) => _selectedLessonNumbers.contains(lesson.lesson))
+        .toList()
+      ..sort((a, b) => a.lesson.compareTo(b.lesson));
+  }
+  
+  // 计算总统计
+  int get _totalWords {
+    return _selectedLessons.fold(0, (sum, lesson) => sum + lesson.content.length);
+  }
+  
+  int get _totalVocabulary {
+    return _selectedLessons.fold(0, (sum, lesson) => sum + lesson.vocabulary.length);
+  }
+  
+  int get _totalSentences {
+    return _selectedLessons.fold(0, (sum, lesson) => sum + lesson.sentences.length);
+  }
+
+  @override
   Widget build(BuildContext context) {
     return AlertDialog(
       title: Row(
         children: [
-          Icon(Icons.analytics, color: AppColors.primary),
+          Icon(Icons.psychology, color: AppColors.primary),
           const SizedBox(width: 8),
-          const Text('AI 分析助手'),
+          const Text('AI 课程分析助手'),
         ],
       ),
       content: SizedBox(
         width: double.maxFinite,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              '课程: Lesson ${widget.lesson.lesson} - ${widget.lesson.title}',
-              style: const TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 16,
-              ),
-            ),
-            const SizedBox(height: 16),
-            const Text(
-              '选择导出内容:',
-              style: TextStyle(
-                fontWeight: FontWeight.w600,
-                color: Colors.black87,
-              ),
-            ),
-            const SizedBox(height: 8),
-            CheckboxListTile(
-              title: Text('课程正文 (${widget.lesson.content.length} 字)'),
-              subtitle: const Text('包含完整课程内容'),
-              value: true,
-              onChanged: null, // 必选项
-              dense: true,
-              activeColor: AppColors.primary,
-            ),
-            CheckboxListTile(
-              title: Text('重点词汇 (${widget.lesson.vocabulary.length} 个)'),
-              subtitle: const Text('包含发音、释义、例句'),
-              value: _includeVocabulary,
-              onChanged: (value) {
-                setState(() => _includeVocabulary = value ?? true);
-              },
-              dense: true,
-              activeColor: AppColors.primary,
-            ),
-            CheckboxListTile(
-              title: Text('重点句子 (${widget.lesson.sentences.length} 个)'),
-              subtitle: const Text('包含翻译和解释'),
-              value: _includeSentences,
-              onChanged: (value) {
-                setState(() => _includeSentences = value ?? true);
-              },
-              dense: true,
-              activeColor: AppColors.primary,
-            ),
-            CheckboxListTile(
-              title: Text('练习题 (${widget.lesson.questions.length} 道)'),
-              subtitle: const Text('包含选项和解析'),
-              value: _includeQuestions,
-              onChanged: (value) {
-                setState(() => _includeQuestions = value ?? true);
-              },
-              dense: true,
-              activeColor: AppColors.primary,
-            ),
-            const SizedBox(height: 8),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: AppColors.infoBackground,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: AppColors.info),
-              ),
-              child: Row(
-                children: [
-                  Icon(Icons.info_outline, color: AppColors.info, size: 20),
-                  const SizedBox(width: 8),
-                  const Expanded(
-                    child: Text(
-                      '内容将以 Markdown 格式导出，便于 AI 阅读和分析',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: AppColors.info,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // 课程选择部分
+              _buildLessonSelection(),
+              
+              const SizedBox(height: 16),
+              
+              // 内容选择部分
+              _buildContentSelection(),
+              
+              const SizedBox(height: 12),
+              
+              // 统计信息
+              _buildStatistics(),
+            ],
+          ),
         ),
       ),
       actions: [
@@ -132,17 +105,366 @@ class _AIExportDialogState extends State<AIExportDialog> {
           child: const Text('取消'),
         ),
         TextButton.icon(
-          onPressed: _isExporting ? null : _exportOnly,
+          onPressed: _isExporting || _selectedLessonNumbers.isEmpty ? null : _exportOnly,
           icon: const Icon(Icons.file_download, size: 18),
           label: const Text('仅导出'),
         ),
         ElevatedButton.icon(
-          onPressed: _isExporting ? null : _exportAndAnalyze,
-          icon: const Icon(Icons.psychology, size: 18),
-          label: const Text('导出并 AI 分析'),
+          onPressed: _isExporting || _selectedLessonNumbers.isEmpty ? null : _exportAndAnalyze,
+          icon: const Icon(Icons.auto_awesome, size: 18),
+          label: const Text('AI 分析'),
           style: ElevatedButton.styleFrom(
             backgroundColor: AppColors.primary,
             foregroundColor: Colors.white,
+          ),
+        ),
+      ],
+    );
+  }
+  
+  /// 构建课程选择区域
+  Widget _buildLessonSelection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Text(
+              '📚 选择课程',
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 15,
+                color: Colors.black87,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              '(已选 ${_selectedLessonNumbers.length} 课)',
+              style: TextStyle(
+                fontSize: 13,
+                color: Colors.grey[600],
+              ),
+            ),
+            const Spacer(),
+            TextButton.icon(
+              onPressed: () {
+                setState(() => _showAllLessons = !_showAllLessons);
+              },
+              icon: Icon(
+                _showAllLessons ? Icons.expand_less : Icons.expand_more,
+                size: 18,
+              ),
+              label: Text(_showAllLessons ? '收起' : '展开'),
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              ),
+            ),
+          ],
+        ),
+        
+        const SizedBox(height: 8),
+        
+        // 当前选中的课程摘要
+        if (!_showAllLessons) _buildSelectedLessonsSummary(),
+        
+        // 完整课程列表
+        if (_showAllLessons) _buildAllLessonsList(),
+        
+        // 快速操作按钮
+        if (_showAllLessons) _buildQuickActions(),
+      ],
+    );
+  }
+  
+  /// 构建选中课程摘要
+  Widget _buildSelectedLessonsSummary() {
+    if (_selectedLessonNumbers.isEmpty) {
+      return Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: Colors.grey[100],
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: const Text(
+          '请选择至少一个课程',
+          style: TextStyle(color: Colors.grey),
+        ),
+      );
+    }
+    
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.blue[50],
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: Colors.blue[200]!),
+      ),
+      child: Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        children: _selectedLessons.map((lesson) {
+          return Chip(
+            label: Text(
+              'Lesson ${lesson.lesson}',
+              style: const TextStyle(fontSize: 12),
+            ),
+            deleteIcon: const Icon(Icons.close, size: 16),
+            onDeleted: () {
+              setState(() {
+                _selectedLessonNumbers.remove(lesson.lesson);
+              });
+            },
+            backgroundColor: Colors.blue[100],
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          );
+        }).toList(),
+      ),
+    );
+  }
+  
+  /// 构建完整课程列表
+  Widget _buildAllLessonsList() {
+    return Container(
+      constraints: const BoxConstraints(maxHeight: 300),
+      decoration: BoxDecoration(
+        border: Border.all(color: Colors.grey[300]!),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: ListView.builder(
+        shrinkWrap: true,
+        itemCount: widget.allLessons.length,
+        itemBuilder: (context, index) {
+          final lesson = widget.allLessons[index];
+          final isSelected = _selectedLessonNumbers.contains(lesson.lesson);
+          final isCurrent = lesson.lesson == widget.currentLesson.lesson;
+          
+          return CheckboxListTile(
+            title: Row(
+              children: [
+                Text(
+                  'Lesson ${lesson.lesson}',
+                  style: TextStyle(
+                    fontWeight: isCurrent ? FontWeight.bold : FontWeight.normal,
+                    color: isCurrent ? AppColors.primary : null,
+                  ),
+                ),
+                if (isCurrent) ...[
+                  const SizedBox(width: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: const Text(
+                      '当前',
+                      style: TextStyle(
+                        fontSize: 10,
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            subtitle: Text(
+              lesson.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 12),
+            ),
+            value: isSelected,
+            onChanged: (value) {
+              setState(() {
+                if (value == true) {
+                  _selectedLessonNumbers.add(lesson.lesson);
+                } else {
+                  _selectedLessonNumbers.remove(lesson.lesson);
+                }
+              });
+            },
+            dense: true,
+            activeColor: AppColors.primary,
+            controlAffinity: ListTileControlAffinity.leading,
+          );
+        },
+      ),
+    );
+  }
+  
+  /// 构建快速操作按钮
+  Widget _buildQuickActions() {
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: OutlinedButton.icon(
+              onPressed: () {
+                setState(() {
+                  _selectedLessonNumbers = widget.allLessons
+                      .map((lesson) => lesson.lesson)
+                      .toSet();
+                });
+              },
+              icon: const Icon(Icons.select_all, size: 16),
+              label: const Text('全选', style: TextStyle(fontSize: 12)),
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: OutlinedButton.icon(
+              onPressed: () {
+                setState(() {
+                  _selectedLessonNumbers.clear();
+                });
+              },
+              icon: const Icon(Icons.clear_all, size: 16),
+              label: const Text('清空', style: TextStyle(fontSize: 12)),
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: OutlinedButton.icon(
+              onPressed: () {
+                setState(() {
+                  _selectedLessonNumbers = {widget.currentLesson.lesson};
+                });
+              },
+              icon: const Icon(Icons.refresh, size: 16),
+              label: const Text('重置', style: TextStyle(fontSize: 12)),
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+  
+  /// 构建内容选择区域
+  Widget _buildContentSelection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          '📝 选择内容',
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+            fontSize: 15,
+            color: Colors.black87,
+          ),
+        ),
+        const SizedBox(height: 8),
+        CheckboxListTile(
+          title: const Text('课程正文'),
+          subtitle: const Text('包含完整课程内容（必选）'),
+          value: true,
+          onChanged: null, // 必选项
+          dense: true,
+          activeColor: AppColors.primary,
+          controlAffinity: ListTileControlAffinity.leading,
+        ),
+        CheckboxListTile(
+          title: const Text('重点词汇'),
+          subtitle: const Text('包含词性、释义和用法'),
+          value: _includeVocabulary,
+          onChanged: (value) {
+            setState(() => _includeVocabulary = value ?? true);
+          },
+          dense: true,
+          activeColor: AppColors.primary,
+          controlAffinity: ListTileControlAffinity.leading,
+        ),
+        CheckboxListTile(
+          title: const Text('重点句子'),
+          subtitle: const Text('包含句子和解释说明'),
+          value: _includeSentences,
+          onChanged: (value) {
+            setState(() => _includeSentences = value ?? true);
+          },
+          dense: true,
+          activeColor: AppColors.primary,
+          controlAffinity: ListTileControlAffinity.leading,
+        ),
+      ],
+    );
+  }
+  
+  /// 构建统计信息
+  Widget _buildStatistics() {
+    if (_selectedLessonNumbers.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.green[50],
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: Colors.green[200]!),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.analytics, size: 16, color: Colors.green[700]),
+              const SizedBox(width: 6),
+              Text(
+                '提交内容统计',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 13,
+                  color: Colors.green[700],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: [
+              _buildStatItem('课程', '${_selectedLessonNumbers.length}课', Icons.menu_book),
+              _buildStatItem('正文', '$_totalWords字', Icons.article),
+              if (_includeVocabulary)
+                _buildStatItem('词汇', '$_totalVocabulary个', Icons.bookmark),
+              if (_includeSentences)
+                _buildStatItem('句子', '$_totalSentences个', Icons.format_quote),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+  
+  Widget _buildStatItem(String label, String value, IconData icon) {
+    return Column(
+      children: [
+        Icon(icon, size: 16, color: Colors.green[700]),
+        const SizedBox(height: 4),
+        Text(
+          value,
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+            fontSize: 14,
+            color: Colors.green[900],
+          ),
+        ),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 11,
+            color: Colors.green[700],
           ),
         ),
       ],
@@ -154,18 +476,16 @@ class _AIExportDialogState extends State<AIExportDialog> {
     setState(() => _isExporting = true);
     
     try {
-      // 生成内容
-      final content = await _exporter.exportLesson(
-        lesson: widget.lesson,
-        includeVocabulary: _includeVocabulary,
-        includeSentences: _includeSentences,
-        includeQuestions: _includeQuestions,
-      );
+      // 生成内容（支持多课程）
+      final content = await _exportMultipleLessons();
       
       // 保存文件
+      final identifier = _selectedLessonNumbers.length == 1
+          ? _selectedLessons.first.lesson.toString()
+          : '${_selectedLessons.first.lesson}-${_selectedLessons.last.lesson}';
       final filename = _exporter.generateFilename(
-        type: 'lesson',
-        identifier: widget.lesson.lesson.toString(),
+        type: _selectedLessonNumbers.length == 1 ? 'lesson' : 'lessons',
+        identifier: identifier,
       );
       final filepath = await _exporter.saveToFile(
         content: content,
@@ -215,6 +535,50 @@ class _AIExportDialogState extends State<AIExportDialog> {
     }
   }
   
+  /// 导出多个课程内容
+  Future<String> _exportMultipleLessons() async {
+    final buffer = StringBuffer();
+    
+    // 添加总标题
+    if (_selectedLessonNumbers.length > 1) {
+      buffer.writeln('# 📚 多课程联合内容');
+      buffer.writeln();
+      buffer.writeln('## 📋 总体信息');
+      buffer.writeln();
+      buffer.writeln('| 属性 | 值 |');
+      buffer.writeln('|------|------|');
+      buffer.writeln('| 课程数量 | ${_selectedLessons.length} 课 |');
+      buffer.writeln('| 课程范围 | Lesson ${_selectedLessons.first.lesson} - ${_selectedLessons.last.lesson} |');
+      buffer.writeln('| 总词汇数 | $_totalVocabulary 个 |');
+      buffer.writeln('| 总句子数 | $_totalSentences 个 |');
+      buffer.writeln();
+      buffer.writeln('---');
+      buffer.writeln();
+    }
+    
+    // 逐个导出每个课程
+    for (var i = 0; i < _selectedLessons.length; i++) {
+      final lesson = _selectedLessons[i];
+      
+      if (i > 0) {
+        buffer.writeln();
+        buffer.writeln('---');
+        buffer.writeln();
+      }
+      
+      final lessonContent = await _exporter.exportLesson(
+        lesson: lesson,
+        includeVocabulary: _includeVocabulary,
+        includeSentences: _includeSentences,
+        includeQuestions: false,  // 不包含练习题
+      );
+      
+      buffer.write(lessonContent);
+    }
+    
+    return buffer.toString();
+  }
+  
   /// 导出并进行 AI 分析
   Future<void> _exportAndAnalyze() async {
     setState(() => _isExporting = true);
@@ -227,18 +591,16 @@ class _AIExportDialogState extends State<AIExportDialog> {
       navigatorContext = Navigator.of(context, rootNavigator: true).context;
       print('📍 保存 Navigator Context: ${navigatorContext.mounted}');
       
-      // 2. 生成内容
-      final content = await _exporter.exportLesson(
-        lesson: widget.lesson,
-        includeVocabulary: _includeVocabulary,
-        includeSentences: _includeSentences,
-        includeQuestions: _includeQuestions,
-      );
+      // 2. 生成内容（支持多课程）
+      final content = await _exportMultipleLessons();
       
       // 3. 保存文件
+      final identifier = _selectedLessonNumbers.length == 1
+          ? _selectedLessons.first.lesson.toString()
+          : '${_selectedLessons.first.lesson}-${_selectedLessons.last.lesson}';
       final filename = _exporter.generateFilename(
-        type: 'lesson',
-        identifier: widget.lesson.lesson.toString(),
+        type: _selectedLessonNumbers.length == 1 ? 'lesson' : 'lessons',
+        identifier: identifier,
       );
       await _exporter.saveToFile(
         content: content,
@@ -256,10 +618,15 @@ class _AIExportDialogState extends State<AIExportDialog> {
       
       // 5. 准备流式分析提示词
       final prompt = _buildAnalysisPrompt(content);
+      final lessonInfo = _selectedLessonNumbers.length == 1
+          ? 'Lesson ${_selectedLessons.first.lesson}: ${_selectedLessons.first.title}'
+          : 'Lesson ${_selectedLessons.first.lesson}-${_selectedLessons.last.lesson} (共${_selectedLessons.length}课)';
+      
       print('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
       print('🧠 开始流式 AI 分析');
+      print('📚 分析课程: $lessonInfo');
       print('📊 内容长度: ${content.length} 字符');
-      print('🤖 使用模型: gemini-2.5-pro');
+      print('🤖 使用模型: gemini-2.5-flash (速度优化版)');
       print('🎬 实时显示分析结果');
       print('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
       
@@ -276,10 +643,10 @@ class _AIExportDialogState extends State<AIExportDialog> {
           context: navigatorContext!,
           barrierDismissible: false,
           builder: (context) => _AIAnalysisStreamDialog(
-            lesson: widget.lesson,
+            lessonInfo: lessonInfo,
             analysisStream: _geminiService.queryTextStream(
               prompt,
-              model: 'gemini-2.5-pro',
+              model: 'gemini-2.5-flash', // 使用 Flash 模型提升速度
             ),
           ),
         );
@@ -338,62 +705,199 @@ class _AIExportDialogState extends State<AIExportDialog> {
   /// 构建 AI 分析的 Prompt
   String _buildAnalysisPrompt(String content) {
     return '''
-请作为一位亲切、有爱心的小学英语老师，为小学生分析以下课程内容。
-请使用温暖、鼓励的语气，就像在教室里面对面指导学生一样。
+请作为一位专业且富有经验的英语老师，深度分析以下课程内容，提供详细、系统的教学指导。
 
 课程内容：
 $content
 
-请用中文为小学生提供以下学习指导：
+---
 
-## 📚 本课重点（3-5个要点）
-用简单的语言告诉孩子们这一课最重要的知识点是什么。
-每个要点前面加上合适的 emoji（如 ⭐、✨、🎯 等），语气要鼓励。
-例如："⭐ 今天我们要学习..."
+请按照以下结构进行详细分析：
 
-## ⚠️ 小心这些难点（2-3个）
-用关怀的语气提醒孩子们哪些地方容易出错，但要让他们感到这是正常的。
-每个难点前加上 emoji（如 💡、🤔、⚡ 等）。
-例如："💡 很多同学在这里会..."
+## 📖 第一部分：全文内容详解
 
-## 🌟 老师的学习建议（4-5个）
-像老师一样给出具体、可操作的学习方法，语气要亲切友好。
-每条建议前加上 emoji（如 ✅、💪、🎨、📝、🗣️ 等）。
-例如："✅ 建议你每天..."
+请逐段详细讲解课文内容，要求：
 
-## 🎯 推荐练习方向（3个）
-告诉孩子们应该多练习什么，让他们感到这些练习很有趣。
-每个方向前加上 emoji（如 🎮、🎪、🎨 等）。
-例如："🎮 可以试试这样练习..."
+1. **逐段解析**：按照课文的段落顺序，详细讲解每段的意思
+2. **标注重点词汇**：在讲解过程中，把重点词汇用括号标注，格式：**单词**（中文释义）
+3. **语境说明**：说明每个重点词汇在当前语境下的具体含义
+4. **连贯性**：确保讲解流畅自然，像给学生面对面讲课一样
 
-## 🚀 下一步该学什么
-用鼓励的语气告诉孩子们，学完这一课后可以继续学什么。
-加上积极向上的 emoji（如 🌈、⭐、🎊 等）。
-例如："🌈 学会了这一课，接下来..."
+**示例格式**：
 
-## 💌 老师的鼓励话语
-最后，用1-2句温暖的话鼓励孩子，让他们对英语学习充满信心。
-例如："💖 老师相信你一定能学好！加油！"
+### 第一段
+课文开篇介绍了主人公的 **background**（背景）。他出生在一个 **rural**（乡村的）地区的小 **village**（村庄）里。从小他就对 **nature**（自然）充满了好奇。这段主要通过描写环境来 **establish**（建立）人物的基本信息。
 
-注意事项：
-1. 全文使用亲切、温暖的语气，像老师在教室里和学生说话一样
-2. 每个部分都要使用合适的 emoji，让内容生动有趣
-3. 避免使用复杂的专业术语，用小学生能理解的简单语言
-4. 多使用鼓励性的词语，如"你能做到"、"很棒"、"加油"等
-5. 让孩子感受到学习英语是快乐的、有趣的
+注意：**rural** 这个词强调的是"乡村特征"，与 urban（城市的）相对。**establish** 在这里不是"建立机构"的意思，而是"确立、奠定"。
 
-请用 Markdown 格式输出，使用 ## 作为标题，使用 - 作为列表项。
+### 第二段
+随着时间的推移，主人公开始 **explore**（探索）周围的世界...
+
+**要求**：
+- 每段都要详细讲解，不要遗漏
+- 重点词汇必须用 **加粗** 并附上（中文释义）
+- 适当补充语境说明和注意事项
+- 使用自然流畅的语言，像老师在课堂上讲解一样
+
+---
+
+## 📚 第二部分：重点词汇深度解析
+
+现在对第一部分中标注的重点词汇进行详细展开，每个词汇包含：
+
+**格式要求**：
+
+### ⭐ 词汇1：**单词** 
+- **词性**：n./v./adj./adv. 等
+- **音标**：/音标/ （如果重要的话）
+- **基本释义**：中英文对照
+- **文中用法**：引用原句 "..."，说明在本课中的具体含义
+- **常见搭配**：列举 3-5 个常用搭配
+- **例句**：给出 2-3 个实用例句（中英对照）
+- **易错点**：如果有容易混淆或误用的情况，特别说明
+
+### ⭐ 词汇2：**单词**
+...（同上格式）
+
+**示例**：
+
+### ⭐ 词汇：**explore**
+- **词性**：v. 动词
+- **音标**：/ɪkˈsplɔːr/
+- **基本释义**：探索、探险、考察
+- **文中用法**："He began to **explore** the surrounding areas."（他开始探索周围的地区。）在本课中强调的是"主动探索未知领域"的意思。
+- **常见搭配**：
+  • explore opportunities（探索机会）
+  • explore possibilities（探索可能性）
+  • explore the city（探索城市）
+  • explore new ideas（探索新想法）
+- **例句**：
+  1. "Scientists are exploring ways to reduce pollution."（科学家们正在探索减少污染的方法。）
+  2. "We spent the day exploring the old town."（我们花了一天时间探索老城区。）
+- **易错点**：不要与 explode（爆炸）混淆，注意拼写差异
+
+**要求**：
+- 选择 10-20 个最重要的词汇进行深度解析
+- 每个词汇的讲解要详细、实用
+- 提供的例句要贴近实际使用场景
+- 标注易错点和学习建议
+
+---
+
+## 🎯 第三部分：重点句型与语法解析
+
+深入分析课文中的重要句型和语法结构：
+
+**格式要求**：
+
+### 📝 句型/语法点 1：【句型名称】
+
+**原句引用**：
+"引用课文中的完整句子"
+
+**结构分析**：
+- 句型结构：主语 + 谓语 + ...（标注句子成分）
+- 语法要点：说明使用了什么语法（时态、语态、从句等）
+- 功能说明：这个句型在交流中的作用
+
+**详细讲解**：
+（详细解释这个句型/语法的用法、规则、注意事项）
+
+**类似句型**：
+1. 例句1（中英对照）
+2. 例句2（中英对照）
+3. 例句3（中英对照）
+
+**常见错误**：
+❌ 错误示例
+✅ 正确示例
+说明：...
+
+### 📝 句型/语法点 2：【句型名称】
+...（同上格式）
+
+**示例**：
+
+### 📝 句型 1：【现在完成进行时】
+
+**原句引用**：
+"He has been exploring the forest for three years."
+
+**结构分析**：
+- 句型结构：主语(He) + have/has been + 动词-ing(exploring) + 其他成分
+- 语法要点：现在完成进行时，强调动作从过去开始，一直持续到现在，并可能继续
+- 功能说明：表达长时间持续的动作和状态
+
+**详细讲解**：
+现在完成进行时由 "have/has been + 动词-ing" 构成，用于：
+1. 强调动作的持续性（一直在做某事）
+2. 说明动作的时间跨度（for/since）
+3. 暗示动作可能继续进行
+
+与现在完成时的区别：
+- 现在完成时强调结果："I have read the book."（我读过这本书 - 强调读完了）
+- 现在完成进行时强调过程："I have been reading the book."（我一直在读这本书 - 强调持续的阅读过程）
+
+**类似句型**：
+1. "She has been studying English for five years."（她学英语已经五年了。）
+2. "They have been working on this project since January."（他们从一月份就开始做这个项目了。）
+3. "I have been waiting for you for an hour."（我已经等你一个小时了。）
+
+**常见错误**：
+❌ He has been explore the forest...
+✅ He has been exploring the forest...
+说明：动词必须用 -ing 形式
+
+❌ He is exploring the forest for three years.
+✅ He has been exploring the forest for three years.
+说明：有明确时间跨度（for three years）时，要用完成进行时，不能用现在进行时
+
+**要求**：
+- 选择 5-10 个最重要的句型和语法点
+- 每个语法点都要引用原句并详细讲解
+- 提供足够的例句和错误示例
+- 说明实际应用场景
+
+---
+
+## 💡 第四部分：学习建议与易错提醒
+
+### 🎓 学习建议
+1. **学习顺序**：建议先...，然后...
+2. **记忆方法**：重点词汇可以通过...方法记忆
+3. **练习重点**：重点练习...句型/语法
+4. **应用场景**：本课内容适用于...场合
+
+### ⚠️ 易错提醒
+列出学习本课时需要特别注意的易错点：
+- ⚡ 易混淆词汇：列出容易混淆的词汇对比
+- ⚡ 发音难点：指出容易读错的单词
+- ⚡ 语法陷阱：说明容易出错的语法点
+- ⚡ 文化差异：提醒文化背景知识
+
+---
+
+## 输出格式总要求
+
+1. 使用清晰的 Markdown 格式
+2. 重点词汇用 **加粗** 标注
+3. 使用合适的 emoji 让内容更生动（📖、⭐、🎯、📝、💡、⚠️、✅、❌ 等）
+4. 引用句子使用 "引号" 或代码块格式
+5. 保持专业性和可读性的平衡
+6. 内容要详细、具体、可操作
+
+请开始详细分析：
 ''';
   }
 }
 
 /// AI 流式分析结果对话框
 class _AIAnalysisStreamDialog extends StatefulWidget {
-  final Lesson lesson;
+  final String lessonInfo;  // 课程信息描述
   final Stream<String> analysisStream;
   
   const _AIAnalysisStreamDialog({
-    required this.lesson,
+    required this.lessonInfo,
     required this.analysisStream,
   });
   
@@ -407,7 +911,10 @@ class _AIAnalysisStreamDialogState extends State<_AIAnalysisStreamDialog> {
   bool _hasError = false;
   String? _errorMessage;
   bool _isConnected = false; // 是否已连接并开始接收
+  bool _isSaving = false;    // 是否正在保存
+  bool _isSaved = false;     // 是否已保存
   final _stopwatch = Stopwatch(); // 计时器
+  final _historyService = AIAnalysisHistoryService();
   
   @override
   void initState() {
@@ -501,7 +1008,7 @@ class _AIAnalysisStreamDialogState extends State<_AIAnalysisStreamDialog> {
                         ),
                       ),
                       Text(
-                        'Lesson ${widget.lesson.lesson}: ${widget.lesson.title}',
+                        widget.lessonInfo,
                         style: const TextStyle(
                           color: Colors.white70,
                           fontSize: 12,
@@ -510,6 +1017,31 @@ class _AIAnalysisStreamDialogState extends State<_AIAnalysisStreamDialog> {
                     ],
                   ),
                 ),
+                // 查看历史按钮
+                IconButton(
+                  onPressed: _showHistory,
+                  icon: const Icon(Icons.history, color: Colors.white),
+                  tooltip: '查看历史记录',
+                ),
+                // 保存按钮（分析完成后才显示）
+                if (_isComplete && !_hasError)
+                  IconButton(
+                    onPressed: _isSaving ? null : _saveAnalysis,
+                    icon: _isSaving
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                            ),
+                          )
+                        : Icon(
+                            _isSaved ? Icons.check : Icons.save,
+                            color: Colors.white,
+                          ),
+                    tooltip: _isSaved ? '已保存' : '保存',
+                  ),
                 IconButton(
                   onPressed: () => Navigator.pop(context),
                   icon: const Icon(Icons.close, color: Colors.white),
@@ -602,13 +1134,13 @@ class _AIAnalysisStreamDialogState extends State<_AIAnalysisStreamDialog> {
                         padding: const EdgeInsets.all(16),
                         styleSheet: MarkdownStyleSheet(
                           h1: const TextStyle(
-                            fontSize: 24,
+                            fontSize: 22,
                             fontWeight: FontWeight.bold,
                             color: Colors.black87,
                             height: 1.5,
                           ),
                           h2: const TextStyle(
-                            fontSize: 22,
+                            fontSize: 20,
                             fontWeight: FontWeight.bold,
                             color: Colors.black87,
                             height: 1.5,
@@ -620,27 +1152,29 @@ class _AIAnalysisStreamDialogState extends State<_AIAnalysisStreamDialog> {
                             height: 1.5,
                           ),
                           p: const TextStyle(
-                            fontSize: 16,
+                            fontSize: 18,
                             height: 1.8,
                             color: Colors.black87,
                           ),
                           listBullet: TextStyle(
-                            fontSize: 16,
+                            fontSize: 18,
                             color: AppColors.primary,
                             fontWeight: FontWeight.bold,
                           ),
                           listIndent: 24,
                           blockSpacing: 12,
                           strong: TextStyle(
+                            fontSize: 18,
                             fontWeight: FontWeight.bold,
                             color: AppColors.primary,
                           ),
                           em: const TextStyle(
+                            fontSize: 18,
                             fontStyle: FontStyle.italic,
                             color: Colors.black87,
                           ),
                           code: TextStyle(
-                            fontSize: 15,
+                            fontSize: 16,
                             backgroundColor: Colors.grey[100],
                             color: AppColors.primary,
                             fontFamily: 'monospace',
@@ -704,17 +1238,64 @@ class _AIAnalysisStreamDialogState extends State<_AIAnalysisStreamDialog> {
       ),
     );
   }
+  
+  /// 保存分析结果
+  Future<void> _saveAnalysis() async {
+    if (_analysis.isEmpty) {
+      AppSnackBar.showWarning(context, '分析内容为空，无法保存');
+      return;
+    }
+    
+    setState(() => _isSaving = true);
+    
+    try {
+      await _historyService.saveAnalysis(
+        lessonInfo: widget.lessonInfo,
+        analysis: _analysis,
+      );
+      
+      if (mounted) {
+        setState(() {
+          _isSaving = false;
+          _isSaved = true;
+        });
+        AppSnackBar.showSuccess(context, '分析记录已保存');
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isSaving = false);
+        AppSnackBar.showError(context, '保存失败: $e');
+      }
+    }
+  }
+  
+  /// 查看历史记录
+  void _showHistory() {
+    showDialog(
+      context: context,
+      builder: (context) => const AIAnalysisHistoryDialog(),
+    );
+  }
 }
 
 /// AI 分析结果对话框（非流式，保留作为后备）
-class _AIAnalysisResultDialog extends StatelessWidget {
-  final Lesson lesson;
+class _AIAnalysisResultDialog extends StatefulWidget {
+  final String lessonInfo;
   final String analysis;
   
   const _AIAnalysisResultDialog({
-    required this.lesson,
+    required this.lessonInfo,
     required this.analysis,
   });
+  
+  @override
+  State<_AIAnalysisResultDialog> createState() => _AIAnalysisResultDialogState();
+}
+
+class _AIAnalysisResultDialogState extends State<_AIAnalysisResultDialog> {
+  bool _isSaving = false;
+  bool _isSaved = false;
+  final _historyService = AIAnalysisHistoryService();
   
   @override
   Widget build(BuildContext context) {
@@ -751,7 +1332,7 @@ class _AIAnalysisResultDialog extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        'Lesson ${lesson.lesson}: ${lesson.title}',
+                        widget.lessonInfo,
                         style: const TextStyle(
                           color: Colors.white70,
                           fontSize: 12,
@@ -759,6 +1340,30 @@ class _AIAnalysisResultDialog extends StatelessWidget {
                       ),
                     ],
                   ),
+                ),
+                // 查看历史按钮
+                IconButton(
+                  onPressed: _showHistory,
+                  icon: const Icon(Icons.history, color: Colors.white),
+                  tooltip: '查看历史记录',
+                ),
+                // 保存按钮
+                IconButton(
+                  onPressed: _isSaving ? null : _saveAnalysis,
+                  icon: _isSaving
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                          ),
+                        )
+                      : Icon(
+                          _isSaved ? Icons.check : Icons.save,
+                          color: Colors.white,
+                        ),
+                  tooltip: _isSaved ? '已保存' : '保存',
                 ),
                 IconButton(
                   onPressed: () => Navigator.pop(context),
@@ -770,18 +1375,18 @@ class _AIAnalysisResultDialog extends StatelessWidget {
           // 分析内容
           Expanded(
             child: Markdown(
-              data: analysis,
+              data: widget.analysis,
               selectable: true,
               padding: const EdgeInsets.all(16),
               styleSheet: MarkdownStyleSheet(
                 h1: const TextStyle(
-                  fontSize: 24,
+                  fontSize: 22,
                   fontWeight: FontWeight.bold,
                   color: Colors.black87,
                   height: 1.5,
                 ),
                 h2: const TextStyle(
-                  fontSize: 22,
+                  fontSize: 20,
                   fontWeight: FontWeight.bold,
                   color: Colors.black87,
                   height: 1.5,
@@ -793,27 +1398,29 @@ class _AIAnalysisResultDialog extends StatelessWidget {
                   height: 1.5,
                 ),
                 p: const TextStyle(
-                  fontSize: 16,
+                  fontSize: 18,
                   height: 1.8,
                   color: Colors.black87,
                 ),
                 listBullet: TextStyle(
-                  fontSize: 16,
+                  fontSize: 18,
                   color: AppColors.primary,
                   fontWeight: FontWeight.bold,
                 ),
                 listIndent: 24,
                 blockSpacing: 12,
                 strong: TextStyle(
+                  fontSize: 18,
                   fontWeight: FontWeight.bold,
                   color: AppColors.primary,
                 ),
                 em: const TextStyle(
+                  fontSize: 18,
                   fontStyle: FontStyle.italic,
                   color: Colors.black87,
                 ),
                 code: TextStyle(
-                  fontSize: 13,
+                  fontSize: 16,
                   backgroundColor: Colors.grey[100],
                   color: AppColors.primary,
                   fontFamily: 'monospace',
@@ -877,6 +1484,44 @@ class _AIAnalysisResultDialog extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+  
+  /// 保存分析结果
+  Future<void> _saveAnalysis() async {
+    if (widget.analysis.isEmpty) {
+      AppSnackBar.showWarning(context, '分析内容为空，无法保存');
+      return;
+    }
+    
+    setState(() => _isSaving = true);
+    
+    try {
+      await _historyService.saveAnalysis(
+        lessonInfo: widget.lessonInfo,
+        analysis: widget.analysis,
+      );
+      
+      if (mounted) {
+        setState(() {
+          _isSaving = false;
+          _isSaved = true;
+        });
+        AppSnackBar.showSuccess(context, '分析记录已保存');
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isSaving = false);
+        AppSnackBar.showError(context, '保存失败: $e');
+      }
+    }
+  }
+  
+  /// 查看历史记录
+  void _showHistory() {
+    showDialog(
+      context: context,
+      builder: (context) => const AIAnalysisHistoryDialog(),
     );
   }
 }

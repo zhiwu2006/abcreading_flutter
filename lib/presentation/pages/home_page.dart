@@ -23,6 +23,9 @@ import '../pages/lesson_source_page.dart';
 import '../pages/test_page.dart';
 import '../modules/lesson_editor/lesson_editor_module.dart';
 import '../widgets/gemini_settings_widget.dart';
+import '../widgets/settings/ai_settings_widget.dart';
+import '../pages/wrong_answer_review_page.dart';
+import '../../services/wrong_answer_service.dart';
 
 /// 主页面组件
 /// 
@@ -329,6 +332,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 Expanded(
                   child: LessonContent(
                     lesson: defaultLessons[currentLessonIndex],
+                    allLessons: defaultLessons,
                   ),
                 ),
               ],
@@ -388,6 +392,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 // Gemini AI 设置
                 const GeminiSettingsWidget(),
                 const SizedBox(height: 16),
+                // AI 分析设置
+                const AISettingsWidget(),
+                const SizedBox(height: 16),
+                // 错题本入口
+                _buildWrongAnswerBookEntry(),
+                const SizedBox(height: 16),
                 _buildProgressInfo(),
                 const SizedBox(height: 16),
                 _buildLessonList(),
@@ -400,6 +410,84 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildWrongAnswerBookEntry() {
+    return FutureBuilder<Map<String, dynamic>>(
+      future: WrongAnswerService().getStatistics(),
+      builder: (context, snapshot) {
+        final unreviewedCount = snapshot.hasData ? snapshot.data!['unreviewed'] as int : 0;
+        
+        return Container(
+          margin: const EdgeInsets.symmetric(horizontal: 16),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [Colors.red[50]!, Colors.red[100]!],
+            ),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: ListTile(
+            leading: Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [Colors.red[400]!, Colors.red[600]!],
+                ),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: const Icon(
+                Icons.error_outline,
+                color: Colors.white,
+                size: 24,
+              ),
+            ),
+            title: const Text(
+              '错题本',
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 16,
+              ),
+            ),
+            subtitle: Text(
+              unreviewedCount > 0 ? '有 $unreviewedCount 题待复习' : '暂无错题',
+              style: TextStyle(
+                fontSize: 12,
+                color: Colors.grey[600],
+              ),
+            ),
+            trailing: unreviewedCount > 0
+                ? Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.red[600],
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      '$unreviewedCount',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 12,
+                      ),
+                    ),
+                  )
+                : const Icon(Icons.chevron_right),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const WrongAnswerReviewPage(),
+                ),
+              );
+            },
+          ),
+        );
+      },
     );
   }
 

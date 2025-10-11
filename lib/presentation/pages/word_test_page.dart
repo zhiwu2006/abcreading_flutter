@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'dart:math' as math;
 import 'dart:async';
 import 'package:flutter_tts/flutter_tts.dart';
@@ -8,6 +9,11 @@ import '../../presentation/modules/lesson_editor/services/data_management/sync_p
 import '../../presentation/modules/lesson_editor/services/data_management/lesson_manager_service.dart';
 import '../widgets/common/common_widgets.dart';
 import '../themes/app_colors.dart';
+import '../../services/ai/gemini_test_generator.dart';
+import '../../services/adaptive_difficulty_manager.dart';
+import '../../services/wrong_answer_service.dart';
+import '../../services/tts_service.dart';
+import '../widgets/test/question_feedback_dialog.dart';
 
 enum TestType {
   wordToChinese, // 英语单词 -> 中文释义
@@ -91,7 +97,7 @@ class WordTestPage extends StatefulWidget {
   State<WordTestPage> createState() => _WordTestPageState();
 }
 
-class _WordTestPageState extends State<WordTestPage> {
+class _WordTestPageState extends State<WordTestPage> with TickerProviderStateMixin {
   WordTestSettings _settings = const WordTestSettings();
   List<WordTestQuestion> _questions = [];
   int _currentQuestionIndex = 0;
@@ -103,6 +109,7 @@ class _WordTestPageState extends State<WordTestPage> {
 
   // TTS和句子显示相关
   FlutterTts? _flutterTts;
+  final TTSService _ttsService = TTSService();
   bool _showExampleSentence = false;
   bool _isPlayingTts = false;
   Completer<void>? _ttsCompleter;
@@ -124,17 +131,40 @@ class _WordTestPageState extends State<WordTestPage> {
   bool _isQuickMatchCompleted = false;
   int _matchedPairs = 0;
   int _quickTotalPairs = 10; // 可选：10/20/50/100，每页10对
+  
+  // AI 智能测试相关
+  final GeminiTestGenerator _geminiTestGenerator = GeminiTestGenerator();
+  final AdaptiveDifficultyManager _difficultyManager = AdaptiveDifficultyManager();
+  final WrongAnswerService _wrongAnswerService = WrongAnswerService();
+  bool _isAiMode = false;
+  bool _isCheckingApiKey = true;
+  bool _isGeneratingOptions = false;
+  
+  // 动画控制器
+  AnimationController? _comboAnimationController;
+  AnimationController? _shakeAnimationController;
+  Animation<double>? _shakeAnimation;
+  
+  // 连击和统计
+  int _consecutiveCorrect = 0;
+  bool _showCombo = false;
+  DateTime? _testStartTime;
 
   @override
   void initState() {
     super.initState();
     _initTts();
+    _ttsService.initialize(); // 初始化 TTS 服务
+    _initAnimations();
+    _checkApiKey();
     _loadLessonsAndProgress();
   }
 
   @override
   void dispose() {
     _flutterTts?.stop();
+    _comboAnimationController?.dispose();
+    _shakeAnimationController?.dispose();
     super.dispose();
   }
 
@@ -156,6 +186,54 @@ class _WordTestPageState extends State<WordTestPage> {
         });
       }
     });
+  }
+
+  void _initAnimations() {
+    // 连击动画控制器（用于缩放效果）
+    _comboAnimationController = AnimationController(
+      duration: const Duration(milliseconds: 800),
+      vsync: this,
+    );
+    
+    // 抖动动画控制器
+    _shakeAnimationController = AnimationController(
+      duration: const Duration(milliseconds: 500),
+      vsync: this,
+    );
+    
+    _shakeAnimation = Tween<double>(
+      begin: -10,
+      end: 10,
+    ).animate(CurvedAnimation(
+      parent: _shakeAnimationController!,
+      curve: Curves.elasticIn,
+    ));
+  }
+
+  Future<void> _checkApiKey() async {
+    try {
+      final hasKey = await _geminiTestGenerator.hasApiKey();
+      if (mounted) {
+        setState(() {
+          _isAiMode = hasKey;
+          _isCheckingApiKey = false;
+        });
+      }
+      
+      if (hasKey) {
+        debugPrint('✅ Gemini API Key 已配置，启用 AI 智能模式');
+      } else {
+        debugPrint('⚠️ Gemini API Key 未配置，使用传统模式');
+      }
+    } catch (e) {
+      debugPrint('❌ 检查 API Key 失败: $e');
+      if (mounted) {
+        setState(() {
+          _isAiMode = false;
+          _isCheckingApiKey = false;
+        });
+      }
+    }
   }
 
   void _loadLessonsAndProgress() async {
@@ -702,173 +780,230 @@ class _WordTestPageState extends State<WordTestPage> {
     final question = _questions[_currentQuestionIndex];
     final progress = (_currentQuestionIndex + 1) / _questions.length;
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(20.0),
-      child: Column(
-        children: [
-          // 进度条
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.grey.withOpacity(0.1),
-                  spreadRadius: 1,
-                  blurRadius: 6,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
-            child: Column(
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      '第 ${_currentQuestionIndex + 1} 题',
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.black87,
-                      ),
-                    ),
-                    Text(
-                      '${_currentQuestionIndex + 1}/${_questions.length}',
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: Colors.grey[600],
-                      ),
+    return Stack(
+      children: [
+        // 主内容区域
+        Padding(
+          padding: const EdgeInsets.all(20.0),
+          child: Column(
+            children: [
+              // 进度条（精简版）
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.grey.withOpacity(0.1),
+                      spreadRadius: 1,
+                      blurRadius: 6,
+                      offset: const Offset(0, 2),
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
-                LinearProgressIndicator(
-                  value: progress,
-                  backgroundColor: Colors.grey[200],
-                  valueColor: AlwaysStoppedAnimation<Color>(Colors.blue[600]!),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 24),
-
-          // 题目卡片
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.grey.withOpacity(0.1),
-                  spreadRadius: 1,
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
-            child: Column(
-              children: [
-                // 题目
-                Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: Colors.blue[50],
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: Colors.blue[200]!),
-                  ),
-                  child: Column(
-                    children: [
-                      // 简化指示文字，只在第四题时显示完整描述
-                      Text(
-                        _currentQuestionIndex == 3
-                            ? (_settings.testType == TestType.wordToChinese
-                                ? '请选择正确的中文释义'
-                                : '请选择正确的英语释义')
-                            : (_settings.testType == TestType.wordToChinese
-                                ? '中文释义'
-                                : '英语释义'),
-                        style: TextStyle(
-                          fontSize: _currentQuestionIndex == 3 ? 14 : 12,
-                          color: Colors.blue,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        question.word,
-                        style: const TextStyle(
-                          fontSize: 32,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.black87,
-                          fontFamily: 'TimesNewRoman',
-                        ),
-                      ),
-                      // 例句显示在单词下面
-                      if (_showExampleSentence &&
-                          _settings.testType == TestType.wordToChinese &&
-                          question.exampleSentence != null)
-                        _buildInlineExampleSentence(question),
-                    ],
-                  ),
-                ),
-
-                // 选项
-                const SizedBox(height: 24),
-                _buildOptionCard(question, 0),
-                const SizedBox(height: 12),
-                if (_settings.testMode == TestMode.quick) ...[
-                  // 快速配对数量选择
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [10, 20, 50, 100].map((n) {
-                        final isSelected = _quickTotalPairs == n;
-                        return ChoiceChip(
-                          label: Text('$n 题'),
-                          selected: isSelected,
-                          onSelected: (_) {
-                            setState(() {
-                              _quickTotalPairs = n;
-                            });
-                          },
-                          selectedColor: Colors.purple[100],
-                          labelStyle: TextStyle(
-                            color: isSelected ? Colors.purple[800] : Colors.black87,
-                            fontWeight: FontWeight.w600,
+                child: Column(
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          '第 ${_currentQuestionIndex + 1} 题',
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.black87,
                           ),
-                        );
-                      }).toList(),
+                        ),
+                        Text(
+                          '${_currentQuestionIndex + 1}/${_questions.length}',
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: Colors.grey[600],
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.start,
-                    children: [
-                      const Icon(Icons.info_outline, size: 14, color: Colors.grey),
-                      const SizedBox(width: 6),
-                      Text(
-                        '每页配对 10 个（20 项）',
-                        style: TextStyle(fontSize: 12, color: Colors.grey[700]),
-                      ),
-                    ],
+                    const SizedBox(height: 8),
+                    LinearProgressIndicator(
+                      value: progress,
+                      backgroundColor: Colors.grey[200],
+                      valueColor: AlwaysStoppedAnimation<Color>(Colors.blue[600]!),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              
+              // 难度指示器（仅 AI 模式显示，精简版）
+              if (_isAiMode) _buildDifficultyIndicator(),
+              if (_isAiMode) const SizedBox(height: 12),
+
+              // 题目卡片（使用 Expanded 自适应剩余空间）
+              Expanded(
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.grey.withOpacity(0.1),
+                    spreadRadius: 1,
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
                   ),
                 ],
-                _buildOptionCard(question, 1),
-                const SizedBox(height: 12),
-                _buildOptionCard(question, 2),
-                const SizedBox(height: 12),
-                _buildOptionCard(question, 3),
-              ],
+              ),
+              child: Column(
+                children: [
+                  // 题目（单行紧凑版，包含例句）
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [Colors.blue[600]!, Colors.blue[400]!],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                      ),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Column(
+                      children: [
+                        // 单词显示（单行）
+                        Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            // 单词（绝对居中）
+                            Center(
+                              child: Text(
+                                question.word,
+                                style: const TextStyle(
+                                  fontSize: 26,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.white,
+                                  fontFamily: 'TimesNewRoman',
+                                ),
+                              ),
+                            ),
+                            // 中文释义标签（左侧）
+                            Positioned(
+                              left: 0,
+                              child: Text(
+                                _settings.testType == TestType.wordToChinese
+                                    ? '📖 中文释义'
+                                    : '📖 英语释义',
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        // 例句显示在单词下面（答题后，单行）
+                        if (_showExampleSentence &&
+                            _settings.testType == TestType.wordToChinese &&
+                            question.exampleSentence != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: _buildInlineExampleSentence(question),
+                          ),
+                      ],
+                    ),
+                  ),
+
+                  // 选项
+                  const SizedBox(height: 16),
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        _buildOptionCard(question, 0),
+                        const SizedBox(height: 10),
+                        _buildOptionCard(question, 1),
+                        const SizedBox(height: 10),
+                        _buildOptionCard(question, 2),
+                        const SizedBox(height: 10),
+                        _buildOptionCard(question, 3),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
-        ],
-      ),
+            ],
+          ),
+        ),
+        
+        // 连击动画（悬浮在页面中央）
+        if (_showCombo)
+          Center(
+            child: ScaleTransition(
+              scale: CurvedAnimation(
+                parent: _comboAnimationController!,
+                curve: Curves.elasticOut,
+              ),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 20),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFFFFD700), Color(0xFFFF8C00)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(40),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.orange.withOpacity(0.6),
+                      spreadRadius: 5,
+                      blurRadius: 20,
+                      offset: const Offset(0, 5),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.whatshot,
+                      color: Colors.white,
+                      size: 40,
+                    ),
+                    const SizedBox(width: 12),
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'COMBO',
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w500,
+                            color: Colors.white70,
+                            letterSpacing: 2,
+                          ),
+                        ),
+                        Text(
+                          'x$_consecutiveCorrect',
+                          style: const TextStyle(
+                            fontSize: 36,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                            height: 1,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 
@@ -991,78 +1126,48 @@ class _WordTestPageState extends State<WordTestPage> {
   Widget _buildInlineExampleSentence(WordTestQuestion question) {
     return AnimatedContainer(
       duration: const Duration(milliseconds: 300),
-      margin: const EdgeInsets.only(top: 16),
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
-        color: Colors.green[50],
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.green[200]!, width: 1),
+        color: Colors.white.withOpacity(0.2),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
-          Row(
-            children: [
-              Icon(
-                Icons.article,
-                color: Colors.green[600],
-                size: 16,
+          Icon(
+            Icons.article,
+            color: Colors.white,
+            size: 16,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              question.exampleSentence!,
+              style: const TextStyle(
+                fontSize: 16,
+                height: 1.3,
+                color: Colors.white,
+                fontFamily: 'TimesNewRoman',
               ),
-              const SizedBox(width: 6),
-              Text(
-                '例句',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: Colors.green[600],
-                  fontWeight: FontWeight.w600,
-                ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          const SizedBox(width: 8),
+          if (_isPlayingTts)
+            SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                valueColor:
+                    AlwaysStoppedAnimation<Color>(Colors.white),
               ),
-              const Spacer(),
-              if (_isPlayingTts)
-                SizedBox(
-                  width: 14,
-                  height: 14,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 1.5,
-                    valueColor:
-                        AlwaysStoppedAnimation<Color>(Colors.green[600]!),
-                  ),
-                )
-              else
-                Icon(
-                  Icons.volume_up,
-                  color: Colors.green[600],
-                  size: 16,
-                ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            question.exampleSentence!,
-            style: const TextStyle(
-              fontSize: 14,
-              height: 1.4,
-              color: Colors.black87,
-              fontFamily: 'TimesNewRoman',
+            )
+          else
+            Icon(
+              Icons.volume_up,
+              color: Colors.white,
+              size: 16,
             ),
-          ),
-          if (question.lessonTitle != null) ...[
-          const SizedBox(height: 8),
-            Row(
-              children: [
-                Icon(Icons.book_outlined, size: 12, color: Colors.grey[600]),
-                const SizedBox(width: 4),
-          Text(
-                  question.lessonTitle!,
-            style: TextStyle(
-                    fontSize: 11,
-                    color: Colors.grey[600],
-              fontStyle: FontStyle.italic,
-            ),
-          ),
-              ],
-            ),
-          ],
         ],
       ),
     );
@@ -1424,6 +1529,7 @@ class _WordTestPageState extends State<WordTestPage> {
     print('收集到的词汇数量: ${allVocabulary.length}');
     print('测试类型: ${_settings.testType}');
     print('测试模式: ${_settings.testMode}');
+    print('AI 模式: ${_isAiMode ? "开启" : "关闭"}');
     
     if (_settings.testMode == TestMode.random && _settings.selectedLessons.isEmpty) {
       print('选择的课程: 所有课程');
@@ -1459,6 +1565,12 @@ class _WordTestPageState extends State<WordTestPage> {
       _selectedAnswer = null;
       _isTestCompleted = false;
       _answerResults.clear();
+      _consecutiveCorrect = 0;
+      _showCombo = false;
+      _testStartTime = DateTime.now();
+      
+      // 重置难度管理器
+      _difficultyManager.reset(initialDifficulty: DifficultyLevel.easy);
     });
   }
 
@@ -1633,24 +1745,88 @@ class _WordTestPageState extends State<WordTestPage> {
   }
 
 
-  void _selectAnswer(int index) {
+  void _selectAnswer(int index) async {
     if (_isAnswered) return;
+
+    final question = _questions[_currentQuestionIndex];
+    final isCorrect = index == question.correctIndex;
 
     setState(() {
       _selectedAnswer = index;
       _isAnswered = true;
-
-      final isCorrect = index == _questions[_currentQuestionIndex].correctIndex;
       _answerResults.add(isCorrect);
 
       if (isCorrect) {
         _correctAnswers++;
+        _consecutiveCorrect++;
+        
+        // 震动反馈
+        HapticFeedback.mediumImpact();
+        
+        // 连续答对3题以上显示连击动画
+        if (_consecutiveCorrect >= 3) {
+          _showCombo = true;
+          _comboAnimationController?.reset();
+          _comboAnimationController?.forward();
+          
+          // 3秒后隐藏连击提示
+          Future.delayed(const Duration(seconds: 3), () {
+            if (mounted) {
+              setState(() {
+                _showCombo = false;
+              });
+            }
+          });
+        }
+      } else {
+        _consecutiveCorrect = 0;
+        _showCombo = false;
+        
+        // 震动反馈（错误）
+        HapticFeedback.vibrate();
       }
     });
+    
+    // AI 模式下记录难度调整
+    if (_isAiMode) {
+      final difficultyChanged = _difficultyManager.recordAnswer(isCorrect);
+      
+      if (difficultyChanged) {
+        final newDifficulty = _difficultyManager.getDifficultyDescription();
+        
+        // 显示难度变化提示
+        if (mounted) {
+          final message = isCorrect 
+              ? '🎉 难度提升！当前: $newDifficulty' 
+              : '💪 难度调整！当前: $newDifficulty';
+          
+          AppSnackBar.showInfo(context, message);
+        }
+      }
+    }
+    
+    // 答错时记录错题
+    if (!isCorrect) {
+      await _wrongAnswerService.addWrongAnswer(
+        word: question.word,
+        correctAnswer: question.correctAnswer,
+        userAnswer: question.options[index],
+        lessonNumber: question.lessonNumber,
+        lessonTitle: question.lessonTitle,
+        exampleSentence: question.exampleSentence,
+      );
+      
+      debugPrint('✅ 已记录错题: ${question.word}');
+      
+      // AI 模式下生成答题反馈
+      if (_isAiMode && mounted) {
+        _generateAndShowFeedback(question, question.options[index]);
+      }
+    }
 
     // 在英语→中文模式下显示例句并朗读
     if (_settings.testType == TestType.wordToChinese &&
-        _questions[_currentQuestionIndex].exampleSentence != null) {
+        question.exampleSentence != null) {
       _showExampleSentenceAndSpeak();
     } else {
       // 其他模式直接进入下一题
@@ -1754,68 +1930,135 @@ class _WordTestPageState extends State<WordTestPage> {
 
   // 快速配对测试界面
   Widget _buildQuickMatchScreen() {
+    final totalPairs = _quickTotalPairs;
+    final matchedPairs = _matchedPairs;
+    final remainingPairs = totalPairs - matchedPairs;
+    final progress = matchedPairs / totalPairs;
+
     return Container(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            ...AppColors.gradientPurple
+            Colors.purple[50]!,
+            Colors.blue[50]!,
+            Colors.pink[50]!,
           ],
         ),
       ),
       child: SafeArea(
-        child: Container(
-          width: double.infinity,
-          height: double.infinity,
-          padding: const EdgeInsets.all(16.0),
-          child: Container(
-            width: double.infinity,
-            height: double.infinity,
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.95),
-              borderRadius: BorderRadius.circular(24),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.1),
-                  spreadRadius: 0,
-                  blurRadius: 20,
-                  offset: const Offset(0, 8),
-                ),
-              ],
-            ),
-            child: Column(
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: AppColors.success.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: const Icon(
-                        Icons.touch_app,
-                        color: AppColors.success,
-                        size: 20,
-                      ),
+        child: Padding(
+          padding: const EdgeInsets.all(20.0),
+          child: Column(
+            children: [
+              // 顶部进度卡片
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.08),
+                      spreadRadius: 0,
+                      blurRadius: 16,
+                      offset: const Offset(0, 4),
                     ),
-                    const SizedBox(width: 8),
-                    const Text(
-                      '点击配对单词和含义',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary,
+                  ],
+                ),
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [Colors.purple[400]!, Colors.purple[600]!],
+                            ),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Icon(
+                            Icons.flash_on,
+                            color: Colors.white,
+                            size: 24,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                '快速配对挑战',
+                                style: TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.black87,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                '已配对 $matchedPairs / $totalPairs  ·  剩余 $remainingPairs 对',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  color: Colors.grey[600],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        // 进度百分比徽章
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: progress >= 1.0
+                                  ? [Colors.green[400]!, Colors.green[600]!]
+                                  : [Colors.orange[400]!, Colors.orange[600]!],
+                            ),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            '${(progress * 100).toInt()}%',
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    // 进度条
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: LinearProgressIndicator(
+                        value: progress,
+                        backgroundColor: Colors.grey[200],
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          progress >= 1.0 ? Colors.green[500]! : Colors.purple[500]!,
+                        ),
+                        minHeight: 8,
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 24),
-                Expanded(child: SingleChildScrollView(child: _buildQuickMatchGrid())),
-              ],
-            ),
+              ),
+              const SizedBox(height: 20),
+              
+              // 配对区域
+              Expanded(
+                child: SingleChildScrollView(
+                  child: _buildQuickMatchGrid(),
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -1830,21 +2073,15 @@ class _WordTestPageState extends State<WordTestPage> {
       children: [
         // 单词区域
         Container(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(24),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                ...AppColors.gradientPurple
-              ],
-            ),
-            borderRadius: BorderRadius.circular(16),
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
             boxShadow: [
               BoxShadow(
-                color: AppColors.primary.withValues(alpha: 0.3),
+                color: Colors.purple.withOpacity(0.1),
                 spreadRadius: 0,
-                blurRadius: 12,
+                blurRadius: 20,
                 offset: const Offset(0, 4),
               ),
             ],
@@ -1854,55 +2091,80 @@ class _WordTestPageState extends State<WordTestPage> {
               Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(6),
+                    padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.2),
-                      borderRadius: BorderRadius.circular(8),
+                      gradient: LinearGradient(
+                        colors: [Colors.blue[400]!, Colors.blue[600]!],
+                      ),
+                      borderRadius: BorderRadius.circular(12),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.blue.withOpacity(0.3),
+                          spreadRadius: 0,
+                          blurRadius: 8,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
                     ),
                     child: const Icon(
-                      Icons.translate,
+                      Icons.abc,
                       color: Colors.white,
-                      size: 16,
+                      size: 22,
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 12),
                   const Text(
                     '英语单词',
                     style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white,
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.black87,
+                    ),
+                  ),
+                  const Spacer(),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.blue[50],
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      '${wordItems.length}',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.blue[700],
+                      ),
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 16),
               Wrap(
-                spacing: 12,
-                runSpacing: 12,
+                spacing: 10,
+                runSpacing: 10,
+                alignment: WrapAlignment.start,
                 children: wordItems.map((item) => _buildMatchItem(item)).toList(),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 24),
+        
         // 含义区域
         Container(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(24),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                ...AppColors.gradientGreen
-              ],
-            ),
-            borderRadius: BorderRadius.circular(16),
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
             boxShadow: [
               BoxShadow(
-                color: AppColors.success.withValues(alpha: 0.3),
+                color: Colors.green.withOpacity(0.1),
                 spreadRadius: 0,
-                blurRadius: 12,
+                blurRadius: 20,
                 offset: const Offset(0, 4),
               ),
             ],
@@ -1912,32 +2174,62 @@ class _WordTestPageState extends State<WordTestPage> {
               Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(6),
+                    padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.2),
-                      borderRadius: BorderRadius.circular(8),
+                      gradient: LinearGradient(
+                        colors: [Colors.green[400]!, Colors.green[600]!],
+                      ),
+                      borderRadius: BorderRadius.circular(12),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.green.withOpacity(0.3),
+                          spreadRadius: 0,
+                          blurRadius: 8,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
                     ),
                     child: const Icon(
-                      Icons.language,
+                      Icons.translate,
                       color: Colors.white,
-                      size: 16,
+                      size: 22,
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 12),
                   const Text(
                     '中文含义',
                     style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white,
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.black87,
+                    ),
+                  ),
+                  const Spacer(),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.green[50],
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      '${meaningItems.length}',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.green[700],
+                      ),
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 16),
               Wrap(
-                spacing: 12,
-                runSpacing: 12,
+                spacing: 10,
+                runSpacing: 10,
+                alignment: WrapAlignment.start,
                 children: meaningItems.map((item) => _buildMatchItem(item)).toList(),
               ),
             ],
@@ -1948,81 +2240,103 @@ class _WordTestPageState extends State<WordTestPage> {
   }
 
   Widget _buildMatchItem(QuickMatchItem item) {
-    Color backgroundColor = Colors.white;
-    Color borderColor = Colors.white.withOpacity(0.3);
-    Color textColor = AppColors.textPrimary;
-    double elevation = 2;
+    Color? backgroundColor;
+    Color borderColor;
+    Color textColor;
+    IconData? iconData;
+    Color? iconColor;
+    List<Color>? gradientColors;
     double scale = 1.0;
 
-    if (item.isSelected) {
-      backgroundColor = AppColors.warning;
-      borderColor = AppColors.warning;
-      textColor = AppColors.textPrimary;
-      elevation = 8;
-      scale = 1.05;
-    } else if (item.isMatched) {
-      backgroundColor = AppColors.success;
-      borderColor = AppColors.success;
+    if (item.isMatched) {
+      // 已匹配：绿色渐变
+      gradientColors = [Colors.green[400]!, Colors.green[600]!];
+      borderColor = Colors.green[600]!;
       textColor = Colors.white;
-      elevation = 4;
+      iconData = Icons.check_circle;
+      iconColor = Colors.white;
+      scale = 0.95;
+    } else if (item.isSelected) {
+      // 已选中：橙色渐变
+      gradientColors = [Colors.orange[400]!, Colors.orange[600]!];
+      borderColor = Colors.orange[600]!;
+      textColor = Colors.white;
+      iconData = Icons.radio_button_checked;
+      iconColor = Colors.white;
+      scale = 1.05;
+    } else {
+      // 未选中：白色
+      backgroundColor = Colors.grey[50]!;
+      borderColor = item.isWord ? Colors.blue[200]! : Colors.green[200]!;
+      textColor = Colors.black87;
     }
 
     return AnimatedScale(
       scale: scale,
       duration: const Duration(milliseconds: 200),
+      curve: Curves.easeOut,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
+        transform: item.isShaking
+            ? (Matrix4.identity()
+              ..translate(4.0, 0.0)
+              ..translate(-8.0, 0.0)
+              ..translate(4.0, 0.0))
+            : Matrix4.identity(),
         child: InkWell(
-          onTap: item.isMatched ? null : () => _selectMatchItem(item),
-          borderRadius: BorderRadius.circular(12),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 120),
-            transform: item.isShaking
-                ? (Matrix4.identity()
-                  ..translate(4.0, 0.0)
-                  ..translate(-8.0, 0.0)
-                  ..translate(4.0, 0.0))
-                : Matrix4.identity(),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          onTap: item.isMatched 
+              ? null 
+              : () {
+                  // 如果是单词，先朗读再选择
+                  if (item.isWord) {
+                    _ttsService.speakWord(item.word, id: 'quick_match_${item.word}');
+                  }
+                  _selectMatchItem(item);
+                },
+          borderRadius: BorderRadius.circular(16),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
             decoration: BoxDecoration(
-              color: backgroundColor,
-              borderRadius: BorderRadius.circular(12),
+              gradient: gradientColors != null
+                  ? LinearGradient(
+                      colors: gradientColors,
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    )
+                  : null,
+              color: gradientColors == null ? backgroundColor : null,
+              borderRadius: BorderRadius.circular(16),
               border: Border.all(color: borderColor, width: 2),
               boxShadow: [
                 BoxShadow(
-                  color: backgroundColor.withOpacity(0.3),
+                  color: item.isSelected || item.isMatched
+                      ? borderColor.withOpacity(0.4)
+                      : Colors.black.withOpacity(0.05),
                   spreadRadius: 0,
-                  blurRadius: elevation,
-                  offset: Offset(0, elevation / 2),
+                  blurRadius: item.isSelected ? 12 : 8,
+                  offset: Offset(0, item.isSelected ? 4 : 2),
                 ),
               ],
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (item.isSelected) ...[
-                  const Icon(
-                    Icons.touch_app,
-                    color: AppColors.textPrimary,
-                    size: 16,
+                if (iconData != null) ...[
+                  Icon(
+                    iconData,
+                    color: iconColor,
+                    size: 18,
                   ),
-                  const SizedBox(width: 6),
-                ],
-                if (item.isMatched) ...[
-                  const Icon(
-                    Icons.check_circle,
-                    color: Colors.white,
-                    size: 16,
-                  ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: 8),
                 ],
                 Flexible(
                   child: Text(
                     item.isWord ? item.word : item.meaning,
                     style: TextStyle(
-                      fontSize: 14,
+                      fontSize: 15,
                       color: textColor,
                       fontWeight: FontWeight.w600,
+                      letterSpacing: 0.3,
                     ),
                     textAlign: TextAlign.center,
                   ),
@@ -2186,5 +2500,188 @@ class _WordTestPageState extends State<WordTestPage> {
         ],
       ),
     );
+  }
+  
+  // ============================================================================
+  // AI 智能测试相关 UI 组件
+  // ============================================================================
+  
+  /// 构建难度指示器
+  Widget _buildDifficultyIndicator() {
+    final difficulty = _difficultyManager.currentDifficulty;
+    final difficultyDesc = _difficultyManager.getDifficultyDescription();
+    final encouragement = _difficultyManager.getEncouragementMessage();
+    
+    // 根据难度设置渐变色
+    List<Color> gradientColors;
+    IconData difficultyIcon;
+    
+    switch (difficulty) {
+      case DifficultyLevel.easy:
+        gradientColors = [Colors.green[300]!, Colors.green[500]!];
+        difficultyIcon = Icons.emoji_emotions;
+        break;
+      case DifficultyLevel.medium:
+        gradientColors = [Colors.yellow[300]!, Colors.orange[400]!];
+        difficultyIcon = Icons.psychology;
+        break;
+      case DifficultyLevel.hard:
+        gradientColors = [Colors.orange[400]!, Colors.red[400]!];
+        difficultyIcon = Icons.fitness_center;
+        break;
+      case DifficultyLevel.expert:
+        gradientColors = [Colors.red[500]!, Colors.purple[600]!];
+        difficultyIcon = Icons.school;
+        break;
+    }
+    
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: gradientColors,
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: [
+          BoxShadow(
+            color: gradientColors[1].withOpacity(0.3),
+            spreadRadius: 0,
+            blurRadius: 8,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: Colors.white.withOpacity(0.3),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              difficultyIcon,
+              color: Colors.white,
+              size: 24,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '当前难度: $difficultyDesc',
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  encouragement,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: Colors.white,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          // 显示连击数
+          if (_consecutiveCorrect > 0)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.local_fire_department,
+                    color: gradientColors[1],
+                    size: 16,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    '$_consecutiveCorrect',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: gradientColors[1],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+  
+  
+  /// 生成并显示 AI 反馈
+  Future<void> _generateAndShowFeedback(
+    WordTestQuestion question,
+    String userAnswer,
+  ) async {
+    // 显示加载对话框
+    if (!mounted) return;
+    
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const LoadingFeedbackDialog(),
+    );
+    
+    try {
+      // 调用 AI 生成反馈
+      final feedback = await _geminiTestGenerator.generateQuestionFeedback(
+        word: question.word,
+        correctAnswer: question.correctAnswer,
+        userAnswer: userAnswer,
+        isCorrect: false,
+        context: question.exampleSentence,
+      );
+      
+      // 关闭加载对话框
+      if (mounted) {
+        Navigator.of(context).pop();
+      }
+      
+      // 显示反馈对话框
+      if (feedback != null && mounted) {
+        await showDialog(
+          context: context,
+          builder: (_) => QuestionFeedbackDialog(
+            feedback: feedback,
+            onContinue: () {
+              // 对话框已由内部关闭，无需额外操作
+            },
+            showAddToWrongBook: false, // 已自动添加到错题本
+          ),
+        );
+      }
+    } catch (e) {
+      debugPrint('❌ 生成 AI 反馈失败: $e');
+      
+      // 关闭加载对话框
+      if (mounted) {
+        Navigator.of(context).pop();
+      }
+      
+      // 显示错误提示
+      if (mounted) {
+        AppSnackBar.showError(
+          context,
+          'AI 反馈生成失败，请稍后重试',
+        );
+      }
+    }
   }
 }

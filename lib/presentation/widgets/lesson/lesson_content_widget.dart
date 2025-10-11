@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/rendering.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:flutter_markdown/flutter_markdown.dart';
 import '../../../models/lesson.dart';
 import '../../../models/reading_preferences.dart';
 import '../../../providers/reading_preferences_provider.dart';
@@ -15,9 +16,12 @@ import '../../../services/tts_service.dart';
 import '../../modules/lesson_editor/services/data_management/sync_progress_service.dart';
 import '../../../services/enhanced_dictionary_service.dart';
 import '../../../services/gemini_service.dart';
+import '../../../services/ai/ai_analysis_cache_service.dart';
+import '../../../services/ai/ai_analysis_history_service.dart';
 import '../../themes/app_colors.dart';
 import '../common/draggable_floating_button.dart';
 import '../common/common_widgets.dart';
+import '../common/app_snackbar.dart';
 import '../ai/ai_export_dialog.dart';
 import '../gemini_word_dialog.dart';
 import '../word_definition_tabbed_dialog.dart';
@@ -28,10 +32,12 @@ import '../word_definition_tabbed_dialog.dart';
 /// 使用 Provider 管理阅读偏好状态
 class LessonContent extends StatefulWidget {
   final Lesson lesson;
+  final List<Lesson> allLessons;  // 所有可用课程（用于 AI 分析多课程选择）
 
   const LessonContent({
     super.key,
     required this.lesson,
+    required this.allLessons,
   });
 
   @override
@@ -44,6 +50,8 @@ class _LessonContentState extends State<LessonContent>
   bool _isShowingWordDialog = false;
   String? _longPressHighlightedWord;
   final TTSService _ttsService = TTSService();
+  final AIAnalysisCacheService _cacheService = AIAnalysisCacheService();
+  final GeminiService _geminiService = GeminiService();
   
   // Getters to access Provider data from non-build methods
   ReadingPreferences get readingPreferences =>
@@ -83,6 +91,7 @@ class _LessonContentState extends State<LessonContent>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         _updateHighlightedWords();
+        _triggerAutoAnalysis();  // 触发自动分析
       }
     });
   }
@@ -96,6 +105,10 @@ class _LessonContentState extends State<LessonContent>
       showResults = false;
       score = 0;
       _updateHighlightedWords();
+      
+      // 取消旧课程的分析并开始新课程分析
+      _cacheService.cancelAnalysis();
+      _triggerAutoAnalysis();
     }
   }
 
@@ -280,11 +293,111 @@ class _LessonContentState extends State<LessonContent>
   ///
   /// 搜索关键词: FULLSCREEN, 全屏阅读, _showFullScreenReading
   /// 最后修改: 2025-01-XX (配色改为白底黑字)
+  /// 触发自动分析
+  Future<void> _triggerAutoAnalysis() async {
+    try {
+      // 检查用户设置
+      final autoEnabled = Provider.of<ReadingPreferencesProvider>(
+        context, 
+        listen: false
+      ).preferences.autoAnalysisEnabled;
+      
+      if (!autoEnabled) {
+        print('⏸️ 自动分析已禁用');
+        return;
+      }
+      
+      // 检查 API Key
+      final hasApiKey = await _geminiService.hasApiKey();
+      if (!hasApiKey) {
+        print('⚠️ 未配置 Gemini API Key，跳过自动分析');
+        return;
+      }
+      
+      // 启动后台分析
+      print('🚀 启动自动分析: Lesson ${widget.lesson.lesson}');
+      await _cacheService.startAutoAnalysis(widget.lesson);
+      
+      // 监听分析状态，失败时显示提示
+      _cacheService.statusStream.listen((status) {
+        if (status.state == AnalysisState.failed && mounted) {
+          AppSnackBar.showError(
+            context, 
+            'AI 分析失败，点击 AI 分析按钮可重试'
+          );
+        }
+      });
+    } catch (e) {
+      print('❌ 触发自动分析失败: $e');
+    }
+  }
+  
   /// 显示 AI 分析对话框
-  void _showAIAnalysis() {
+  void _showAIAnalysis() async {
+    // 检查缓存状态
+    final status = _cacheService.getCurrentStatus();
+    
+    if (status.state == AnalysisState.completed && status.analysis != null) {
+      // 缓存已完成，直接显示
+      print('✅ 使用缓存的分析结果');
+      _showCachedAnalysisDialog(status.analysis!);
+    } else if (status.state == AnalysisState.analyzing) {
+      // 正在分析，显示进度对话框
+      print('⏳ 正在分析中，显示进度对话框');
+      _showAnalyzingDialog();
+    } else {
+      // 未开始或失败，显示选择对话框
+      print('📝 显示自定义分析对话框');
+      showDialog(
+        context: context,
+        builder: (context) => AIExportDialog(
+          allLessons: widget.allLessons,
+          currentLesson: widget.lesson,
+        ),
+      );
+    }
+  }
+  
+  /// 显示缓存的分析结果
+  void _showCachedAnalysisDialog(String analysis) {
+    final lessonInfo = 'Lesson ${widget.lesson.lesson}: ${widget.lesson.title}';
+    
     showDialog(
       context: context,
-      builder: (context) => AIExportDialog(lesson: widget.lesson),
+      builder: (context) => _CachedAnalysisDialog(
+        lessonInfo: lessonInfo,
+        analysis: analysis,
+        onReanalyze: () {
+          // 关闭当前对话框
+          Navigator.pop(context);
+          // 显示自定义分析对话框
+          showDialog(
+            context: context,
+            builder: (context) => AIExportDialog(
+              allLessons: widget.allLessons,
+              currentLesson: widget.lesson,
+            ),
+          );
+        },
+      ),
+    );
+  }
+  
+  /// 显示正在分析的对话框
+  void _showAnalyzingDialog() {
+    final lessonInfo = 'Lesson ${widget.lesson.lesson}: ${widget.lesson.title}';
+    
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => _AnalyzingDialog(
+        lessonInfo: lessonInfo,
+        statusStream: _cacheService.statusStream,
+        onCancel: () {
+          _cacheService.cancelAnalysis();
+          Navigator.pop(context);
+        },
+      ),
     );
   }
 
@@ -3014,6 +3127,384 @@ class _UnifiedFullScreenViewState extends State<_UnifiedFullScreenView> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+// ============================================================================
+// 缓存的分析结果对话框
+// ============================================================================
+
+/// 显示缓存的 AI 分析结果
+class _CachedAnalysisDialog extends StatelessWidget {
+  final String lessonInfo;
+  final String analysis;
+  final VoidCallback onReanalyze;
+  
+  const _CachedAnalysisDialog({
+    required this.lessonInfo,
+    required this.analysis,
+    required this.onReanalyze,
+  });
+  
+  @override
+  Widget build(BuildContext context) {
+    final historyService = AIAnalysisHistoryService();
+    
+    return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      child: Column(
+        children: [
+          // 标题栏
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: AppColors.gradientPrimary,
+              ),
+              borderRadius: const BorderRadius.only(
+                topLeft: Radius.circular(4),
+                topRight: Radius.circular(4),
+              ),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.auto_awesome, color: Colors.white),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'AI 课程分析（缓存）',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      Text(
+                        lessonInfo,
+                        style: const TextStyle(
+                          color: Colors.white70,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                // 重新分析按钮
+                IconButton(
+                  onPressed: onReanalyze,
+                  icon: const Icon(Icons.refresh, color: Colors.white),
+                  tooltip: '重新分析',
+                ),
+                // 保存按钮
+                IconButton(
+                  onPressed: () async {
+                    await historyService.saveAnalysis(
+                      lessonInfo: lessonInfo,
+                      analysis: analysis,
+                    );
+                    if (context.mounted) {
+                      AppSnackBar.showSuccess(context, '分析记录已保存');
+                    }
+                  },
+                  icon: const Icon(Icons.save, color: Colors.white),
+                  tooltip: '保存',
+                ),
+                IconButton(
+                  onPressed: () => Navigator.pop(context),
+                  icon: const Icon(Icons.close, color: Colors.white),
+                ),
+              ],
+            ),
+          ),
+          
+          // 分析内容
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: MarkdownBody(
+                data: analysis,
+                selectable: true,
+                styleSheet: MarkdownStyleSheet(
+                  p: const TextStyle(fontSize: 18, height: 1.6),
+                  h1: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+                  h2: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                  h3: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+              ),
+            ),
+          ),
+          
+          // 底部提示
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.blue[50],
+              border: Border(
+                top: BorderSide(color: Colors.grey[300]!),
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.info_outline, size: 16, color: Colors.blue[700]),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    '这是缓存的分析结果，点击刷新按钮可重新分析',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Colors.blue[700],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ============================================================================
+// 正在分析对话框
+// ============================================================================
+
+/// 显示正在进行的 AI 分析
+class _AnalyzingDialog extends StatefulWidget {
+  final String lessonInfo;
+  final Stream<AnalysisCacheStatus> statusStream;
+  final VoidCallback onCancel;
+  
+  const _AnalyzingDialog({
+    required this.lessonInfo,
+    required this.statusStream,
+    required this.onCancel,
+  });
+  
+  @override
+  State<_AnalyzingDialog> createState() => _AnalyzingDialogState();
+}
+
+class _AnalyzingDialogState extends State<_AnalyzingDialog> {
+  String _analysis = '';
+  bool _isComplete = false;
+  bool _hasError = false;
+  String? _errorMessage;
+  
+  @override
+  void initState() {
+    super.initState();
+    _listenToStatus();
+  }
+  
+  void _listenToStatus() {
+    widget.statusStream.listen((status) {
+      if (!mounted) return;
+      
+      setState(() {
+        _analysis = status.analysis ?? '';
+        _isComplete = status.state == AnalysisState.completed;
+        _hasError = status.state == AnalysisState.failed;
+        _errorMessage = status.error;
+      });
+      
+      // 如果完成或失败，自动关闭并显示结果
+      if (_isComplete && _analysis.isNotEmpty) {
+        Future.delayed(const Duration(milliseconds: 500), () {
+          if (mounted) {
+            Navigator.pop(context);
+            // 显示完整结果对话框
+            _showCompleteAnalysis();
+          }
+        });
+      }
+    });
+  }
+  
+  void _showCompleteAnalysis() {
+    showDialog(
+      context: context,
+      builder: (context) => _CachedAnalysisDialog(
+        lessonInfo: widget.lessonInfo,
+        analysis: _analysis,
+        onReanalyze: () {
+          Navigator.pop(context);
+          // 这里可以触发重新分析
+        },
+      ),
+    );
+  }
+  
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      child: Column(
+        children: [
+          // 标题栏
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: AppColors.gradientPrimary,
+              ),
+              borderRadius: const BorderRadius.only(
+                topLeft: Radius.circular(4),
+                topRight: Radius.circular(4),
+              ),
+            ),
+            child: Row(
+              children: [
+                if (_hasError)
+                  const Icon(Icons.error, color: Colors.white)
+                else if (_isComplete)
+                  const Icon(Icons.check_circle, color: Colors.white)
+                else
+                  const SizedBox(
+                    width: 24,
+                    height: 24,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                    ),
+                  ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _hasError
+                            ? 'AI 分析失败'
+                            : _isComplete
+                                ? 'AI 分析完成'
+                                : 'AI 正在分析中...',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      Text(
+                        widget.lessonInfo,
+                        style: const TextStyle(
+                          color: Colors.white70,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (!_isComplete && !_hasError)
+                  IconButton(
+                    onPressed: widget.onCancel,
+                    icon: const Icon(Icons.close, color: Colors.white),
+                    tooltip: '取消',
+                  ),
+              ],
+            ),
+          ),
+          
+          // 分析内容
+          Expanded(
+            child: _hasError
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.error_outline,
+                            size: 64,
+                            color: Colors.red,
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            _errorMessage ?? 'AI 分析失败',
+                            style: const TextStyle(
+                              fontSize: 16,
+                              color: Colors.red,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 24),
+                          ElevatedButton(
+                            onPressed: () {
+                              Navigator.pop(context);
+                            },
+                            child: const Text('关闭'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                : SingleChildScrollView(
+                    padding: const EdgeInsets.all(16),
+                    child: _analysis.isEmpty
+                        ? const Center(
+                            child: Padding(
+                              padding: EdgeInsets.all(32),
+                              child: Text(
+                                '正在连接 AI 服务...',
+                                style: TextStyle(
+                                  fontSize: 18,
+                                  color: Colors.grey,
+                                ),
+                              ),
+                            ),
+                          )
+                        : MarkdownBody(
+                            data: _analysis,
+                            selectable: true,
+                            styleSheet: MarkdownStyleSheet(
+                              p: const TextStyle(fontSize: 18, height: 1.6),
+                              h1: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+                              h2: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                              h3: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                  ),
+          ),
+          
+          // 底部状态栏
+          if (!_hasError)
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: _isComplete ? Colors.green[50] : Colors.blue[50],
+                border: Border(
+                  top: BorderSide(color: Colors.grey[300]!),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    _isComplete ? Icons.check_circle : Icons.autorenew,
+                    size: 16,
+                    color: _isComplete ? Colors.green : Colors.blue,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      _isComplete
+                          ? '分析完成！共 ${_analysis.length} 字符'
+                          : '正在接收分析结果... (${_analysis.length} 字符)',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: _isComplete ? Colors.green[700] : Colors.blue[700],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
       ),
     );
   }
