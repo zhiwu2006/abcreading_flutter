@@ -46,6 +46,9 @@ dependencies:
   # UUID生成
   uuid: ^4.4.0
   
+  # 加密哈希（用于缓存键生成）
+  crypto: ^3.0.3
+  
   # 语音朗读
   flutter_tts: ^4.0.2
   

@@ -4,11 +4,13 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/gemini_word_definition.dart';
+import 'ai/gemini_cache_service.dart';
 
 /// Gemini API 服务类
 /// 负责与 Google AI Studio 的 Gemini API 进行交互
 /// API 文档: https://ai.google.dev/gemini-api/docs
 class GeminiService {
+  final _cacheService = GeminiCacheService();
   static const String _baseUrl = 'https://generativelanguage.googleapis.com/v1beta/models';
   static const String _apiKeyKey = 'gemini_api_key';
   static const String _modelKey = 'gemini_model';
@@ -118,7 +120,7 @@ class GeminiService {
           'temperature': 0.7,
           'topK': 40,
           'topP': 0.95,
-          'maxOutputTokens': 8192,
+          'maxOutputTokens': 65536, // 提高输出限制到64k tokens (约10万中文字符)
         },
         'safetySettings': [
           {
@@ -213,6 +215,15 @@ class GeminiService {
     final useModel = model ?? await getModel();
     print('🤖 [GeminiService] 使用模型: $useModel');
     print('🔑 [GeminiService] API Key: ${apiKey.substring(0, 8)}...');
+    
+    // 检查缓存（仅在首次请求时，重试时不检查缓存）
+    if (retryCount == 0) {
+      final cached = await _cacheService.get(prompt, useModel);
+      if (cached != null) {
+        print('✅ [GeminiService] 使用缓存响应，跳过API调用');
+        return cached;
+      }
+    }
 
     final url = Uri.parse(
       '$_baseUrl/$useModel:generateContent?key=$apiKey'
@@ -238,7 +249,7 @@ class GeminiService {
             'temperature': 0.7,
             'topK': 40,
             'topP': 0.95,
-            'maxOutputTokens': 8192,
+            'maxOutputTokens': 65536, // 提高输出限制到64k tokens (约10万中文字符)
           },
           'safetySettings': [
             {
@@ -289,8 +300,15 @@ class GeminiService {
         }
         
         final text = candidate['content']['parts'][0]['text'];
-        print('✅ [GeminiService] 成功提取文本，长度: ${text.length}');
-        return text.trim();
+        final trimmedText = text.trim();
+        print('✅ [GeminiService] 成功提取文本，长度: ${trimmedText.length}');
+        
+        // 保存到缓存（仅在首次成功请求时保存）
+        if (retryCount == 0) {
+          await _cacheService.save(prompt, useModel, trimmedText);
+        }
+        
+        return trimmedText;
         
       } else if (response.statusCode == 429 && retryCount < _maxRetries) {
         // API 限流，等待后重试

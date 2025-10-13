@@ -2880,22 +2880,68 @@ class _UnifiedFullScreenViewState extends State<_UnifiedFullScreenView> {
 
         return Padding(
           padding: const EdgeInsets.only(bottom: 16),
-          child: GestureDetector(
-            onTap: () {
-              widget.ttsService.speak(paragraph);
-            },
-            child: Text(
-              paragraph,
-              style: TextStyle(
-                fontSize: preferences.fontSize.toDouble(),
-                color: Colors.black87,
-                height: 1.7,
-                fontFamily: preferences.fontFamilyStyle,
-              ),
-            ),
-          ),
+          child: _buildSimpleClickableParagraph(paragraph, preferences),
         );
       }).toList(),
+    );
+  }
+
+  /// 构建简化的可点击段落（用于全屏阅读）- 支持单词点击朗读
+  Widget _buildSimpleClickableParagraph(String paragraph, ReadingPreferences preferences) {
+    final tokenReg = RegExp(r'(\s+|[.,!?;:"()[\]{}]|[^\s.,!?;:\"()\[\]{}]+)');
+    final parts = tokenReg
+        .allMatches(paragraph)
+        .map((m) => m.group(0)!)
+        .where((t) => t.isNotEmpty)
+        .toList();
+    final List<Widget> widgets = [];
+
+    for (int i = 0; i < parts.length; i++) {
+      final part = parts[i];
+
+      if (part.isEmpty) continue;
+
+      if (RegExp(r'^\s+$').hasMatch(part)) {
+        // 空格部分
+        widgets.add(Text(
+          part,
+          style: TextStyle(
+            fontSize: preferences.fontSize.toDouble(),
+            color: Colors.black87,
+            height: 1.7,
+            fontFamily: preferences.fontFamilyStyle,
+          ),
+        ));
+      } else if (RegExp(r'^[.,!?;:"()[\]{}]+$').hasMatch(part)) {
+        // 标点符号部分
+        widgets.add(Text(
+          part,
+          style: TextStyle(
+            fontSize: preferences.fontSize.toDouble(),
+            color: Colors.black87,
+            height: 1.7,
+            fontFamily: preferences.fontFamilyStyle,
+          ),
+        ));
+      } else {
+        // 单词部分 - 点击朗读
+        widgets.add(GestureDetector(
+          onTap: () => widget.ttsService.speakWord(part), // 🔊 TTS: 点击朗读单词
+          child: Text(
+            part,
+            style: TextStyle(
+              fontSize: preferences.fontSize.toDouble(),
+              color: Colors.black87,
+              height: 1.7,
+              fontFamily: preferences.fontFamilyStyle,
+            ),
+          ),
+        ));
+      }
+    }
+
+    return Wrap(
+      children: widgets,
     );
   }
 

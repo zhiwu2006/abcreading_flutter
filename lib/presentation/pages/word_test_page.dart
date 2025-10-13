@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'dart:math' as math;
 import 'dart:async';
 import 'package:flutter_tts/flutter_tts.dart';
+import 'package:flutter_markdown/flutter_markdown.dart';
 import '../../models/lesson.dart';
 import '../../data/default_lessons.dart';
 import '../../presentation/modules/lesson_editor/services/data_management/sync_progress_service.dart';
@@ -10,6 +11,7 @@ import '../../presentation/modules/lesson_editor/services/data_management/lesson
 import '../widgets/common/common_widgets.dart';
 import '../themes/app_colors.dart';
 import '../../services/ai/gemini_test_generator.dart';
+import '../../services/gemini_service.dart';
 import '../../services/adaptive_difficulty_manager.dart';
 import '../../services/wrong_answer_service.dart';
 import '../../services/tts_service.dart';
@@ -131,9 +133,13 @@ class _WordTestPageState extends State<WordTestPage> with TickerProviderStateMix
   bool _isQuickMatchCompleted = false;
   int _matchedPairs = 0;
   int _quickTotalPairs = 10; // 可选：10/20/50/100，每页10对
+  String? _quickMatchAiSummary; // AI分析总结
+  bool _isGeneratingQuickMatchSummary = false; // 是否正在生成AI总结
+  Map<String, int> _wordAttemptCounts = {}; // 记录每个单词的尝试次数（配对失败次数）
   
   // AI 智能测试相关
   final GeminiTestGenerator _geminiTestGenerator = GeminiTestGenerator();
+  final GeminiService _geminiService = GeminiService();
   final AdaptiveDifficultyManager _difficultyManager = AdaptiveDifficultyManager();
   final WrongAnswerService _wrongAnswerService = WrongAnswerService();
   bool _isAiMode = false;
@@ -144,11 +150,17 @@ class _WordTestPageState extends State<WordTestPage> with TickerProviderStateMix
   AnimationController? _comboAnimationController;
   AnimationController? _shakeAnimationController;
   Animation<double>? _shakeAnimation;
+  AnimationController? _celebrationAnimationController;
+  Animation<double>? _celebrationAnimation;
+  bool _showCelebration = false;
   
   // 连击和统计
   int _consecutiveCorrect = 0;
   bool _showCombo = false;
   DateTime? _testStartTime;
+  
+  // 自定义题量输入控制器
+  final TextEditingController _customPairsController = TextEditingController();
 
   @override
   void initState() {
@@ -158,6 +170,7 @@ class _WordTestPageState extends State<WordTestPage> with TickerProviderStateMix
     _initAnimations();
     _checkApiKey();
     _loadLessonsAndProgress();
+    _customPairsController.text = _quickTotalPairs.toString();
   }
 
   @override
@@ -165,6 +178,8 @@ class _WordTestPageState extends State<WordTestPage> with TickerProviderStateMix
     _flutterTts?.stop();
     _comboAnimationController?.dispose();
     _shakeAnimationController?.dispose();
+    _celebrationAnimationController?.dispose();
+    _customPairsController.dispose();
     super.dispose();
   }
 
@@ -207,6 +222,20 @@ class _WordTestPageState extends State<WordTestPage> with TickerProviderStateMix
     ).animate(CurvedAnimation(
       parent: _shakeAnimationController!,
       curve: Curves.elasticIn,
+    ));
+    
+    // 庆祝动画控制器
+    _celebrationAnimationController = AnimationController(
+      duration: const Duration(milliseconds: 1000),
+      vsync: this,
+    );
+    
+    _celebrationAnimation = Tween<double>(
+      begin: 0.0,
+      end: 1.0,
+    ).animate(CurvedAnimation(
+      parent: _celebrationAnimationController!,
+      curve: Curves.elasticOut,
     ));
   }
 
@@ -415,20 +444,25 @@ class _WordTestPageState extends State<WordTestPage> with TickerProviderStateMix
             ),
             child: Column(
               children: [
-                Icon(
-                  Icons.spellcheck,
-                  size: 64,
-                  color: Colors.blue[600],
-                ),
-                const SizedBox(height: 16),
-                const Text(
-                  '单词测试',
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.black87,
-                    fontFamily: 'TimesNewRoman',
-                  ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.spellcheck,
+                      size: 48,
+                      color: Colors.blue[600],
+                    ),
+                    const SizedBox(width: 12),
+                    const Text(
+                      '单词测试',
+                      style: TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.black87,
+                        fontFamily: 'TimesNewRoman',
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 8),
                 const Text(
@@ -700,6 +734,7 @@ class _WordTestPageState extends State<WordTestPage> with TickerProviderStateMix
                   onSelected: (_) {
                     setState(() {
                       _quickTotalPairs = n;
+                      _customPairsController.text = n.toString();
                     });
                   },
                   selectedColor: Colors.purple[100],
@@ -709,6 +744,57 @@ class _WordTestPageState extends State<WordTestPage> with TickerProviderStateMix
                   ),
                 );
               }).toList(),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                const Text(
+                  '自定义题量：',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.black87,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                SizedBox(
+                  width: 100,
+                  child: TextField(
+                    controller: _customPairsController,
+                    keyboardType: TextInputType.number,
+                    textAlign: TextAlign.center,
+                    decoration: InputDecoration(
+                      hintText: '输入数字',
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide: BorderSide(color: Colors.purple[300]!),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide: BorderSide(color: Colors.grey[300]!),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide: BorderSide(color: Colors.purple[500]!, width: 2),
+                      ),
+                    ),
+                    onChanged: (value) {
+                      final number = int.tryParse(value);
+                      if (number != null && number > 0 && number <= 200) {
+                        setState(() {
+                          _quickTotalPairs = number;
+                        });
+                      }
+                    },
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  '题（1-200）',
+                  style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                ),
+              ],
             ),
             const SizedBox(height: 4),
             Row(
@@ -1597,6 +1683,7 @@ class _WordTestPageState extends State<WordTestPage> with TickerProviderStateMix
 
     // 生成配对项目
     _quickMatchItems.clear();
+    _wordAttemptCounts.clear(); // 清空尝试次数记录
     for (int i = 0; i < selectedVocabulary.length; i++) {
       final vocab = selectedVocabulary[i];
       final meaningParts = vocab.meaning.split(';');
@@ -1888,6 +1975,8 @@ class _WordTestPageState extends State<WordTestPage> with TickerProviderStateMix
           setState(() {
             _isQuickMatchCompleted = true;
           });
+          // 生成快速配对AI总结
+          _generateQuickMatchSummary();
         }
         return;
       }
@@ -1925,6 +2014,11 @@ class _WordTestPageState extends State<WordTestPage> with TickerProviderStateMix
       _currentGroup.clear();
       _isQuickMatchCompleted = false;
       _matchedPairs = 0;
+      _quickMatchAiSummary = null;
+      _isGeneratingQuickMatchSummary = false;
+      _wordAttemptCounts.clear();
+      _showCelebration = false;
+      _celebrationAnimationController?.reset();
     });
   }
 
@@ -2386,13 +2480,35 @@ class _WordTestPageState extends State<WordTestPage> with TickerProviderStateMix
         item.isMatched = true;
         selectedWord.isSelected = false;
         _matchedPairs++;
-        if (_matchedPairs >= 10) {
+        // 检查是否完成所有配对
+        if (_matchedPairs >= _quickTotalPairs) {
           _isQuickMatchCompleted = true;
+          _showCelebration = true;
+          
+          // 播放庆祝动画
+          _celebrationAnimationController?.forward();
+          
+          // 1秒后隐藏庆祝信息
+          Future.delayed(const Duration(seconds: 1), () {
+            if (mounted) {
+              setState(() {
+                _showCelebration = false;
+              });
+            }
+          });
+          
+          // 生成快速配对AI总结
+          _generateQuickMatchSummary();
         }
       } else {
         // 失败：抖动英文和中文，并清除选择
         selectedWord.isShaking = true;
         item.isShaking = true;
+        
+        // 记录配对失败次数（以单词为key）
+        final word = selectedWord.word;
+        _wordAttemptCounts[word] = (_wordAttemptCounts[word] ?? 0) + 1;
+        
         Future.delayed(const Duration(milliseconds: 300), () {
           if (!mounted) return;
           setState(() {
@@ -2408,95 +2524,259 @@ class _WordTestPageState extends State<WordTestPage> with TickerProviderStateMix
   Widget _buildQuickMatchSummary() {
     final accuracy = 100; // 快速配对测试没有错误概念，配对成功就是100%
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(20.0),
-      child: Column(
-        children: [
-          const SizedBox(height: 40),
-          Container(
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.grey.withOpacity(0.1),
-                  spreadRadius: 1,
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
-            child: Column(
-              children: [
-                Icon(
-                  Icons.emoji_events,
-                  size: 64,
-                  color: Colors.purple[600],
-                ),
-                const SizedBox(height: 16),
-                const Text(
-                  '配对完成！',
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.black87,
-                  ),
-                ),
-                const SizedBox(height: 24),
-
-                // 成绩统计
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
-                  children: [
-                    _buildStatCard(
-                      '完成率',
-                      '100%',
-                      Icons.check_circle,
-                      Colors.green,
-                    ),
-                    _buildStatCard(
-                      '配对对数',
-                      '10/10',
-                      Icons.flash_on,
-                      Colors.purple,
+    return Stack(
+      children: [
+        SingleChildScrollView(
+          padding: const EdgeInsets.all(20.0),
+          child: Column(
+            children: [
+              const SizedBox(height: 16),
+              // 压缩后的成绩和按钮容器
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.grey.withOpacity(0.1),
+                      spreadRadius: 1,
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
                     ),
                   ],
                 ),
-
-                const SizedBox(height: 24),
-
-                // 按钮
-                Row(
+                child: Column(
                   children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: () => _resetTest(),
-                        icon: const Icon(Icons.refresh),
-                        label: const Text('重新测试'),
-                        style: OutlinedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
+                    // 第一行：成绩统计
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceAround,
+                      children: [
+                        _buildCompactStatCard(
+                          '完成率',
+                          '100%',
+                          Icons.check_circle,
+                          Colors.green,
                         ),
-                      ),
+                        _buildCompactStatCard(
+                          '配对对数',
+                          '$_quickTotalPairs/$_quickTotalPairs',
+                          Icons.flash_on,
+                          Colors.purple,
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: ElevatedButton.icon(
-                        onPressed: () => Navigator.of(context).pop(),
-                        icon: const Icon(Icons.home),
-                        label: const Text('返回首页'),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.purple[600],
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 12),
+                    const SizedBox(height: 12),
+                    // 第二行：操作按钮
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () => _resetTest(),
+                            icon: const Icon(Icons.refresh, size: 18),
+                            label: const Text('重新测试', style: TextStyle(fontSize: 14)),
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 8),
+                            ),
+                          ),
                         ),
-                      ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: ElevatedButton.icon(
+                            onPressed: () => Navigator.of(context).pop(),
+                            icon: const Icon(Icons.home, size: 18),
+                            label: const Text('返回首页', style: TextStyle(fontSize: 14)),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.purple[600],
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(vertical: 8),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-              ],
+              ),
+              
+              // AI分析总结
+              const SizedBox(height: 16),
+              _buildQuickMatchAiSummary(),
+            ],
+          ),
+        ),
+        
+        // 悬浮的庆祝动画
+        if (_showCelebration && _celebrationAnimation != null)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: Center(
+                child: AnimatedBuilder(
+                  animation: _celebrationAnimation!,
+                  builder: (context, child) {
+                    return Transform.scale(
+                      scale: _celebrationAnimation!.value,
+                      child: Opacity(
+                        opacity: 1.0 - (_celebrationAnimation!.value * 0.3),
+                        child: Container(
+                          padding: const EdgeInsets.all(24),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withOpacity(0.95),
+                            borderRadius: BorderRadius.circular(20),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.purple.withOpacity(0.3),
+                                spreadRadius: 5,
+                                blurRadius: 20,
+                                offset: const Offset(0, 10),
+                              ),
+                            ],
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.emoji_events,
+                                size: 80,
+                                color: Colors.purple[600],
+                              ),
+                              const SizedBox(height: 16),
+                              const Text(
+                                '配对完成！',
+                                style: TextStyle(
+                                  fontSize: 32,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.black87,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
             ),
           ),
+      ],
+    );
+  }
+
+  /// 构建紧凑的统计卡片
+  Widget _buildCompactStatCard(String label, String value, IconData icon, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.1),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, color: color, size: 20),
+          const SizedBox(width: 8),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 11,
+                  color: Colors.grey[600],
+                ),
+              ),
+              Text(
+                value,
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: color,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 构建快速配对AI分析总结
+  Widget _buildQuickMatchAiSummary() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [Colors.purple[50]!, Colors.blue[50]!],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.purple[200]!, width: 1),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.psychology, color: Colors.purple[700], size: 24),
+              const SizedBox(width: 8),
+              Text(
+                'AI 学习分析',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.purple[700],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          
+          // 加载中或显示AI分析内容
+          if (_isGeneratingQuickMatchSummary)
+            Center(
+              child: Column(
+                children: [
+                  CircularProgressIndicator(color: Colors.purple[600]),
+                  const SizedBox(height: 12),
+                  Text(
+                    '正在生成AI分析...',
+                    style: TextStyle(
+                      color: Colors.purple[600],
+                      fontSize: 14,
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else if (_quickMatchAiSummary != null)
+            MarkdownBody(
+              data: _quickMatchAiSummary!,
+              styleSheet: MarkdownStyleSheet(
+                p: const TextStyle(fontSize: 16, height: 1.6, color: Colors.black87),
+                h2: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.purple[700]),
+                h3: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.purple[600]),
+                listBullet: TextStyle(color: Colors.purple[600], fontSize: 16),
+              ),
+            )
+          else
+            Center(
+              child: Column(
+                children: [
+                  Icon(Icons.wb_cloudy_outlined, color: Colors.grey[400], size: 48),
+                  const SizedBox(height: 12),
+                  Text(
+                    '暂无AI分析',
+                    style: TextStyle(
+                      color: Colors.grey[600],
+                      fontSize: 14,
+                    ),
+                  ),
+                ],
+              ),
+            ),
         ],
       ),
     );
@@ -2666,6 +2946,14 @@ class _WordTestPageState extends State<WordTestPage> with TickerProviderStateMix
             showAddToWrongBook: false, // 已自动添加到错题本
           ),
         );
+        
+        // 对话框关闭后延迟1秒进入下一题
+        if (mounted) {
+          await Future.delayed(const Duration(seconds: 1));
+          if (mounted) {
+            _goToNextQuestion();
+          }
+        }
       }
     } catch (e) {
       debugPrint('❌ 生成 AI 反馈失败: $e');
@@ -2681,6 +2969,127 @@ class _WordTestPageState extends State<WordTestPage> with TickerProviderStateMix
           context,
           'AI 反馈生成失败，请稍后重试',
         );
+      }
+    }
+  }
+
+  /// 生成快速配对AI总结
+  Future<void> _generateQuickMatchSummary() async {
+    if (!mounted) return;
+    
+    debugPrint('📊 [快速配对] 开始生成AI分析总结');
+    
+    setState(() {
+      _isGeneratingQuickMatchSummary = true;
+    });
+
+    try {
+      // 从配对项中提取单词和释义
+      final words = <Map<String, dynamic>>[];
+      final processedPairIds = <int>{};
+      
+      for (var item in _quickMatchItems) {
+        if (!processedPairIds.contains(item.pairId)) {
+          final word = item.word;
+          final attempts = _wordAttemptCounts[word] ?? 0;
+          words.add({
+            'word': word,
+            'meaning': item.meaning,
+            'attempts': attempts, // 配对失败次数
+          });
+          processedPairIds.add(item.pairId);
+        }
+      }
+
+      debugPrint('📝 [快速配对] 准备分析 ${words.length} 个单词');
+
+      // 按照尝试次数分类
+      final easyWords = words.where((w) => w['attempts'] == 0).toList();
+      final mediumWords = words.where((w) => w['attempts'] >= 1 && w['attempts'] <= 2).toList();
+      final hardWords = words.where((w) => w['attempts'] >= 3).toList();
+
+      // 构建简洁的单词列表（只显示单词，不显示次数）
+      String buildSimpleWordList(List<Map<String, dynamic>> wordList) {
+        return wordList.map((w) => w['word']).join(', ');
+      }
+
+      final prompt = '''
+你是一位专业的英语教学专家。学生刚完成了快速配对练习，请用流畅的段落文字对这批词汇进行总结性分析。
+
+## 📊 测试数据
+
+**总词汇量**: ${words.length} 个
+- ✅ 掌握良好（一次成功）：${easyWords.length}个 ${easyWords.isNotEmpty ? '(${buildSimpleWordList(easyWords)})' : ''}
+- ⚠️ 需要加强（2-3次尝试）：${mediumWords.length}个 ${mediumWords.isNotEmpty ? '(${buildSimpleWordList(mediumWords)})' : ''}
+- 🔴 较为困难（3次以上）：${hardWords.length}个 ${hardWords.isNotEmpty ? '(${buildSimpleWordList(hardWords)})' : ''}
+
+---
+
+## 📋 分析要求
+
+### 📖 词汇特征总结（150-200字）
+
+请用一段流畅的文字，自然地提及所有词汇，总结以下内容：
+
+- 这批词汇整体涵盖哪些词性（动词、名词、形容词等），各占比例如何
+- 主要属于什么主题范围（如日常交流、学术表达、商务用语等）
+- 整体难度水平如何，是否包含基础词汇（A1-A2）、中级词汇（B1-B2）或高级词汇（C1-C2）
+- 词汇之间有什么关联（同主题、词族、反义词等），举例说明
+- 是否有值得注意的词根词缀规律或特殊用法
+
+**要求**：用自然流畅的段落呈现，像在讲述一个故事，自然提到具体单词作为例子。
+
+---
+
+### 🎯 学习表现分析（120-150字）
+
+基于配对表现（掌握良好${easyWords.length}个/${mediumWords.length}个需加强/${hardWords.length}个困难），用一段文字分析：
+
+${mediumWords.isNotEmpty || hardWords.isNotEmpty ? '''
+- 学生的整体掌握情况如何，优势在哪里
+- 对于需要加强和困难的词汇，可能是什么原因造成的（如：形近词混淆、抽象词理解、多义词困扰、低频词不熟悉等）
+- 学生在词汇学习上的具体薄弱环节是什么
+- 给出2-3条具体可行的学习建议，帮助攻克困难词汇
+''' : '''
+- 学生的整体掌握情况非常好
+- 词汇学习的优势特点
+- 建议继续学习的方向
+'''}
+
+**要求**：用鼓励性的语气，像老师在和学生对话，给出实用的建议。
+
+---
+
+**格式要求**：
+- 用 ## 标题区分两个部分
+- 用自然流畅的段落，不要用列表
+- 适当使用 emoji 点缀（📚 ✨ 💡 等）
+- 用温和专业的语气，像在面对面交流
+''';
+
+      // 使用 GeminiService 调用AI（与全文分析相同的方式）
+      final summary = await _geminiService.queryText(
+        prompt,
+        model: 'gemini-2.5-flash', // 使用 Flash 模型获得更详细的分析
+      );
+
+      debugPrint('✅ [快速配对] AI分析生成成功，内容长度: ${summary.length}');
+
+      if (mounted) {
+        setState(() {
+          _quickMatchAiSummary = summary;
+          _isGeneratingQuickMatchSummary = false;
+        });
+      }
+    } catch (e, stackTrace) {
+      debugPrint('❌ [快速配对] 生成AI总结失败: $e');
+      debugPrint('堆栈信息: $stackTrace');
+      
+      if (mounted) {
+        setState(() {
+          _quickMatchAiSummary = null;
+          _isGeneratingQuickMatchSummary = false;
+        });
       }
     }
   }

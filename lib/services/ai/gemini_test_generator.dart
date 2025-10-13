@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import '../../models/lesson.dart';
@@ -207,6 +208,43 @@ class GeminiTestGenerator {
     }
   }
 
+  /// 生成快速配对测试总结
+  /// 
+  /// [words] 本次测试的所有单词
+  Future<String?> generateQuickMatchSummary({
+    required List<Map<String, String>> words,
+  }) async {
+    try {
+      debugPrint('📊 [GeminiTestGenerator] 开始生成快速配对总结');
+      
+      final apiKey = await _getApiKey();
+      if (apiKey == null || apiKey.isEmpty) {
+        debugPrint('⚠️ [GeminiTestGenerator] API Key 未配置（从 SharedPreferences 读取为空）');
+        return null;
+      }
+
+      debugPrint('✓ [GeminiTestGenerator] API Key 已配置');
+      debugPrint('📝 [GeminiTestGenerator] 使用模型: $_feedbackModel');
+      debugPrint('📦 [GeminiTestGenerator] 待分析单词数: ${words.length}');
+
+      final prompt = _buildQuickMatchSummaryPrompt(words: words);
+
+      debugPrint('🚀 [GeminiTestGenerator] 开始调用 Gemini API...');
+      final response = await _callGemini(apiKey, prompt, model: _feedbackModel);
+      
+      if (response != null) {
+        debugPrint('✅ [GeminiTestGenerator] API 调用成功，返回内容长度: ${response.length}');
+      } else {
+        debugPrint('⚠️ [GeminiTestGenerator] API 调用返回空结果');
+      }
+      
+      return response;
+    } catch (e) {
+      debugPrint('❌ [GeminiTestGenerator] 生成快速配对总结失败: $e');
+      return null;
+    }
+  }
+
   // ============================================================================
   // 私有方法：Prompt 构建
   // ============================================================================
@@ -381,6 +419,37 @@ $recordsStr
 ''';
   }
 
+  String _buildQuickMatchSummaryPrompt({
+    required List<Map<String, String>> words,
+  }) {
+    String wordsStr = words
+        .map((w) => '${w['word']} - ${w['meaning']}')
+        .join('\n');
+
+    return '''
+你是一位经验丰富的英语教学专家。学生刚完成了一次快速配对练习，成功配对了以下单词和释义：
+
+$wordsStr
+
+请提供简洁、实用的学习分析和建议，包括：
+
+1. **词汇特点分析**（30-50字）
+   - 这些单词的共同特点或主题
+   - 词汇难度水平
+
+2. **学习建议**（3-4条，每条15-25字）
+   - 记忆技巧或方法
+   - 应用场景建议
+   - 进一步学习方向
+
+3. **鼓励总结**（20-30字）
+   - 肯定学习成果
+   - 激励继续学习
+
+请用友好、专业的语气，保持简洁明了。使用 Markdown 格式，适当使用 emoji 增强可读性。
+''';
+  }
+
   // ============================================================================
   // 私有方法：API 调用
   // ============================================================================
@@ -389,6 +458,9 @@ $recordsStr
     try {
       final modelToUse = model ?? _model;
       final url = Uri.parse('$_baseUrl/$modelToUse:generateContent?key=$apiKey');
+      
+      debugPrint('🌐 [_callGemini] 请求 URL: $_baseUrl/$modelToUse:generateContent');
+      debugPrint('📤 [_callGemini] Prompt 长度: ${prompt.length} 字符');
       
       final response = await http
           .post(
@@ -410,16 +482,30 @@ $recordsStr
           )
           .timeout(_timeout);
 
+      debugPrint('📥 [_callGemini] 响应状态码: ${response.statusCode}');
+
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         final text = data['candidates']?[0]?['content']?['parts']?[0]?['text'];
+        
+        if (text != null) {
+          debugPrint('✅ [_callGemini] 成功获取响应，内容长度: ${text.length}');
+        } else {
+          debugPrint('⚠️ [_callGemini] 响应数据格式异常，无法提取文本');
+          debugPrint('响应体: ${response.body.substring(0, response.body.length > 200 ? 200 : response.body.length)}...');
+        }
+        
         return text;
       } else {
-        debugPrint('❌ Gemini API 错误: ${response.statusCode}');
+        debugPrint('❌ [_callGemini] API 错误 - 状态码: ${response.statusCode}');
+        debugPrint('错误响应: ${response.body}');
         return null;
       }
+    } on TimeoutException catch (e) {
+      debugPrint('⏱️ [_callGemini] 请求超时: $e');
+      return null;
     } catch (e) {
-      debugPrint('❌ 调用 Gemini 失败: $e');
+      debugPrint('❌ [_callGemini] 调用失败: $e');
       return null;
     }
   }
