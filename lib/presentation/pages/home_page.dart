@@ -26,6 +26,7 @@ import '../widgets/gemini_settings_widget.dart';
 import '../widgets/settings/ai_settings_widget.dart';
 import '../pages/wrong_answer_review_page.dart';
 import '../../services/wrong_answer_service.dart';
+import '../modules/word_memory/word_memory_home_page.dart';
 
 /// 主页面组件
 /// 
@@ -287,6 +288,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         ),
         actions: [
           IconButton(
+            icon: const Icon(Icons.psychology),
+            onPressed: () => _navigateToMemorySystem(),
+            tooltip: '单词记忆系统',
+          ),
+          IconButton(
             icon: const Icon(Icons.edit_note),
             onPressed: () => _navigateToLessonEditor(),
             tooltip: '课程编辑器',
@@ -295,11 +301,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             icon: const Icon(Icons.science),
             onPressed: () => _navigateToTestPage(),
             tooltip: '测试模块',
-          ),
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            onPressed: _resetProgress,
-            tooltip: '重置学习进度',
           ),
           IconButton(
             icon: const Icon(Icons.search),
@@ -773,6 +774,21 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 ),
               ),
             ],
+            const SizedBox(height: 12),
+            // 重置学习进度按钮
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: _resetProgress,
+                icon: const Icon(Icons.refresh, size: 18),
+                label: const Text('重置学习进度'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.red,
+                  side: const BorderSide(color: Colors.red),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                ),
+              ),
+            ),
           ],
         ),
       ),
@@ -1072,6 +1088,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (context) => const LessonEditorPage(),
+      ),
+    );
+  }
+
+  void _navigateToMemorySystem() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (context) => const WordMemoryHomePage(),
       ),
     );
   }

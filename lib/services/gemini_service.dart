@@ -17,7 +17,8 @@ class GeminiService {
   static const String _defaultModel = 'gemini-2.5-flash-lite'; // 单词查询默认模型
   static const String _analysisModel = 'gemini-2.5-flash'; // AI 分析默认模型（使用 Flash 提升速度）
   static const int _maxRetries = 3;
-  static const Duration _timeout = Duration(seconds: 60); // 延长超时时间以支持更复杂的分析
+  static const Duration _timeout = Duration(seconds: 60); // 默认超时时间
+  static const Duration _timeoutForPro = Duration(seconds: 120); // Pro 模型使用更长超时
   
   /// 可用的模型列表
   static const List<String> availableModels = [
@@ -118,9 +119,9 @@ class GeminiService {
         ],
         'generationConfig': {
           'temperature': 0.7,
-          'topK': 40,
+          'topK': 64,  // 增加采样多样性
           'topP': 0.95,
-          'maxOutputTokens': 65536, // 提高输出限制到64k tokens (约10万中文字符)
+          'maxOutputTokens': 32768, // 最大32K tokens输出（约5万中文字符）
         },
         'safetySettings': [
           {
@@ -230,8 +231,11 @@ class GeminiService {
     );
     print('🌐 [GeminiService] 请求 URL: $_baseUrl/$useModel:generateContent');
 
+    // 根据模型选择超时时间
+    final timeoutDuration = useModel.contains('pro') ? _timeoutForPro : _timeout;
+    
     try {
-      print('⏱️  [GeminiService] 开始 HTTP 请求，超时设置: $_timeout');
+      print('⏱️  [GeminiService] 开始 HTTP 请求，超时设置: $timeoutDuration');
       final startTime = DateTime.now();
       
       final response = await http.post(
@@ -247,9 +251,9 @@ class GeminiService {
           ],
           'generationConfig': {
             'temperature': 0.7,
-            'topK': 40,
+            'topK': 64,  // 增加采样多样性
             'topP': 0.95,
-            'maxOutputTokens': 65536, // 提高输出限制到64k tokens (约10万中文字符)
+            'maxOutputTokens': 32768, // 最大32K tokens输出（约5万中文字符）
           },
           'safetySettings': [
             {
@@ -270,7 +274,7 @@ class GeminiService {
             }
           ]
         }),
-      ).timeout(_timeout);
+      ).timeout(timeoutDuration);
 
       final duration = DateTime.now().difference(startTime);
       print('⏱️  [GeminiService] HTTP 请求完成，耗时: ${duration.inSeconds} 秒');

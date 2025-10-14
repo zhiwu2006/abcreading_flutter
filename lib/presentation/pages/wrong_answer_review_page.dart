@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import '../../models/wrong_answer_record.dart';
 import '../../services/wrong_answer_service.dart';
 import '../../services/ai/gemini_test_generator.dart';
+import '../../services/memory/memory_integration_service.dart';
 import '../widgets/test/wrong_answer_card.dart';
 import '../widgets/test/weakness_analysis_dialog.dart';
 import '../themes/app_colors.dart';
+import '../widgets/common/common_widgets.dart';
 
 /// 错题本页面
 class WrongAnswerReviewPage extends StatefulWidget {
@@ -17,6 +19,8 @@ class WrongAnswerReviewPage extends StatefulWidget {
 class _WrongAnswerReviewPageState extends State<WrongAnswerReviewPage> {
   final WrongAnswerService _wrongAnswerService = WrongAnswerService();
   final GeminiTestGenerator _geminiTestGenerator = GeminiTestGenerator();
+  final MemoryIntegrationService _integrationService = 
+      MemoryIntegrationService();
   
   List<WrongAnswerRecord> _allRecords = [];
   List<WrongAnswerRecord> _filteredRecords = [];
@@ -120,9 +124,21 @@ class _WrongAnswerReviewPageState extends State<WrongAnswerReviewPage> {
                 _exportRecords();
               } else if (value == 'clear') {
                 _confirmClearAll();
+              } else if (value == 'import_to_memory') {
+                _importToMemorySystem();
               }
             },
             itemBuilder: (context) => [
+              const PopupMenuItem(
+                value: 'import_to_memory',
+                child: Row(
+                  children: [
+                    Icon(Icons.psychology, color: AppColors.primary),
+                    SizedBox(width: 8),
+                    Text('导入到记忆系统'),
+                  ],
+                ),
+              ),
               const PopupMenuItem(
                 value: 'export',
                 child: Row(
@@ -532,6 +548,78 @@ class _WrongAnswerReviewPageState extends State<WrongAnswerReviewPage> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('导出失败: $e')),
         );
+      }
+    }
+  }
+
+  /// 导入错题到记忆系统
+  Future<void> _importToMemorySystem() async {
+    if (_filteredRecords.isEmpty) {
+      if (mounted) {
+        AppSnackBar.showInfo(context, '暂无错题可导入');
+      }
+      return;
+    }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('导入到记忆系统'),
+        content: Text(
+          '将当前显示的 ${_filteredRecords.length} 个错题导入到单词记忆系统，'
+          '帮助您系统性地复习这些单词。\n\n'
+          '已存在的单词将被跳过。',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('导入'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+
+    if (mounted) {
+      // 显示加载对话框
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => const Center(
+          child: CircularProgressIndicator(),
+        ),
+      );
+    }
+
+    try {
+      final syncedCount = await _integrationService.batchSyncFromWrongAnswers(
+        _filteredRecords,
+      );
+
+      if (mounted) {
+        Navigator.of(context).pop(); // 关闭加载对话框
+        
+        if (syncedCount > 0) {
+          AppSnackBar.showSuccess(
+            context,
+            '✅ 已导入 $syncedCount 个单词到记忆系统',
+          );
+        } else {
+          AppSnackBar.showInfo(
+            context,
+            'ℹ️ 这些单词已存在于记忆系统中',
+          );
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        Navigator.of(context).pop(); // 关闭加载对话框
+        AppSnackBar.showError(context, '导入失败: $e');
       }
     }
   }

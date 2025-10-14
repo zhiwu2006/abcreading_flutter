@@ -5,9 +5,15 @@ import '../../models/lesson.dart';
 import '../widgets/common/common_widgets.dart';
 import '../themes/app_colors.dart';
 import '../../core/mixins/loading_state_mixin.dart';
+import '../../services/memory/memory_card_service.dart';
 
 class EnhancedLessonListPage extends StatefulWidget {
-  const EnhancedLessonListPage({super.key});
+  final bool selectMode; // 选择模式（用于单词记忆系统导入）
+  
+  const EnhancedLessonListPage({
+    super.key,
+    this.selectMode = false,
+  });
 
   @override
   State<EnhancedLessonListPage> createState() => _EnhancedLessonListPageState();
@@ -23,6 +29,7 @@ class _EnhancedLessonListPageState extends State<EnhancedLessonListPage>
   StreamSubscription<Map<String, dynamic>>? _syncSubscription;
   String _lastSyncMessage = '';
   DateTime? _lastSyncTime;
+  Set<int> _selectedLessonNumbers = {}; // 选择模式下选中的课程号
 
   @override
   void initState() {
@@ -161,25 +168,39 @@ class _EnhancedLessonListPageState extends State<EnhancedLessonListPage>
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('课程列表'),
+        title: Text(widget.selectMode ? '选择课程导入单词' : '课程列表'),
         backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
         actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            onPressed: isLoading ? null : _refreshData, // 使用 Mixin 属性
-            tooltip: '刷新数据',
-          ),
-          IconButton(
-            icon: const Icon(Icons.settings),
-            onPressed: () => _showSyncSettings(),
-            tooltip: '同步设置',
-          ),
+          if (widget.selectMode && _selectedLessonNumbers.isNotEmpty)
+            TextButton(
+              onPressed: _confirmImport,
+              child: Text(
+                '导入 (${_selectedLessonNumbers.length})',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            )
+          else ...[
+            IconButton(
+              icon: const Icon(Icons.refresh),
+              onPressed: isLoading ? null : _refreshData,
+              tooltip: '刷新数据',
+            ),
+            if (!widget.selectMode)
+              IconButton(
+                icon: const Icon(Icons.settings),
+                onPressed: () => _showSyncSettings(),
+                tooltip: '同步设置',
+              ),
+          ],
         ],
       ),
       body: Column(
         children: [
-          _buildSyncStatusBar(),
+          if (!widget.selectMode) _buildSyncStatusBar(),
           Expanded(
             child: _buildContent(),
           ),
@@ -292,11 +313,18 @@ class _EnhancedLessonListPageState extends State<EnhancedLessonListPage>
 
   /// 构建课程卡片
   Widget _buildLessonCard(Lesson lesson, int index) {
+    final isSelected = _selectedLessonNumbers.contains(lesson.lesson);
+    
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: widget.selectMode && isSelected 
+            ? AppColors.infoBackground 
+            : Colors.white,
         borderRadius: BorderRadius.circular(12),
+        border: widget.selectMode && isSelected 
+            ? Border.all(color: AppColors.primary, width: 2)
+            : null,
         boxShadow: [
           BoxShadow(
             color: Colors.grey.withOpacity(0.1),
@@ -307,12 +335,31 @@ class _EnhancedLessonListPageState extends State<EnhancedLessonListPage>
         ],
       ),
       child: InkWell(
-        onTap: () => _openLesson(lesson),
+        onTap: () => widget.selectMode 
+            ? _toggleLessonSelection(lesson.lesson)
+            : _openLesson(lesson),
         borderRadius: BorderRadius.circular(12),
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Row(
             children: [
+              if (widget.selectMode)
+                Container(
+                  width: 24,
+                  height: 24,
+                  margin: const EdgeInsets.only(right: 12),
+                  decoration: BoxDecoration(
+                    color: isSelected ? AppColors.primary : Colors.transparent,
+                    border: Border.all(
+                      color: isSelected ? AppColors.primary : Colors.grey,
+                      width: 2,
+                    ),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: isSelected 
+                      ? const Icon(Icons.check, color: Colors.white, size: 16)
+                      : null,
+                ),
               Container(
                 width: 48,
                 height: 48,
@@ -356,15 +403,63 @@ class _EnhancedLessonListPageState extends State<EnhancedLessonListPage>
                 ),
               ),
               Icon(
-                Icons.arrow_forward_ios,
-                color: Colors.grey[400],
-                size: 16,
+                widget.selectMode 
+                    ? (isSelected ? Icons.check_circle : Icons.circle_outlined)
+                    : Icons.arrow_forward_ios,
+                color: widget.selectMode && isSelected 
+                    ? AppColors.primary 
+                    : Colors.grey[400],
+                size: widget.selectMode ? 24 : 16,
               ),
             ],
           ),
         ),
       ),
     );
+  }
+
+  /// 切换课程选择状态
+  void _toggleLessonSelection(int lessonNumber) {
+    setState(() {
+      if (_selectedLessonNumbers.contains(lessonNumber)) {
+        _selectedLessonNumbers.remove(lessonNumber);
+      } else {
+        _selectedLessonNumbers.add(lessonNumber);
+      }
+    });
+  }
+
+  /// 确认导入选中的课程
+  Future<void> _confirmImport() async {
+    if (_selectedLessonNumbers.isEmpty) return;
+    
+    final selectedLessons = _lessons
+        .where((l) => _selectedLessonNumbers.contains(l.lesson))
+        .toList();
+    
+    // 导入到记忆系统
+    final cardService = MemoryCardService();
+    try {
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => const Center(
+          child: CircularProgressIndicator(),
+        ),
+      );
+      
+      final totalImported = await cardService.importFromLessons(selectedLessons);
+      
+      if (mounted) {
+        Navigator.pop(context); // 关闭加载对话框
+        Navigator.pop(context, totalImported); // 返回导入数量
+      }
+    } catch (e) {
+      if (mounted) {
+        Navigator.pop(context); // 关闭加载对话框
+        AppSnackBar.showError(context, '导入失败: $e');
+      }
+    }
   }
 
   /// 打开课程详情

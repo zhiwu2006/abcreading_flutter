@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../services/gemini_service.dart';
@@ -117,16 +120,48 @@ class _GeminiSettingsWidgetState extends State<GeminiSettingsWidget> {
 
     if (!mounted) return;
     setState(() => _isLoading = true);
+    
     try {
-      // 使用一个简单的单词测试 API
-      await _geminiService.queryWord('test');
+      // 使用简单的文本查询测试，设置10秒超时
+      final testFuture = _geminiService.queryText('Say "Hello"');
+      final result = await testFuture.timeout(
+        const Duration(seconds: 10),
+        onTimeout: () {
+          throw TimeoutException('测试超时，请检查网络连接');
+        },
+      );
+      
       if (!mounted) return;
       setState(() => _isLoading = false);
-      _showSnackBar('API Key 测试成功！');
+      
+      if (result.isNotEmpty) {
+        _showSnackBar('✅ API Key 测试成功！');
+      } else {
+        _showSnackBar('⚠️ API 有响应但返回空内容', isError: true);
+      }
+    } on TimeoutException catch (e) {
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      _showSnackBar('❌ 测试超时: ${e.message}', isError: true);
+    } on SocketException catch (_) {
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      _showSnackBar('❌ 网络连接失败，请检查网络设置', isError: true);
     } catch (e) {
       if (!mounted) return;
       setState(() => _isLoading = false);
-      _showSnackBar('API Key 测试失败: $e', isError: true);
+      
+      // 更详细的错误信息
+      String errorMsg = e.toString();
+      if (errorMsg.contains('403') || errorMsg.contains('API_KEY_INVALID')) {
+        _showSnackBar('❌ API Key 无效，请检查是否正确', isError: true);
+      } else if (errorMsg.contains('429')) {
+        _showSnackBar('❌ API 调用频率过高，请稍后再试', isError: true);
+      } else if (errorMsg.contains('未配置')) {
+        _showSnackBar('❌ API Key 未配置', isError: true);
+      } else {
+        _showSnackBar('❌ 测试失败: $errorMsg', isError: true);
+      }
     }
   }
 
